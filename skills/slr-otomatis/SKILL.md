@@ -35,7 +35,7 @@ Serahkan `saringan.xlsx`. Tunjukkan jumlah masuk dan keluar, semua yang ragu, da
 ## Tahap B: peta, ekstraksi, celah
 
 1. `peta` dengan tesaurus, lalu `nama` setelah membaca dokumen inti setiap klaster.
-2. Serahkan `vosviewer-dokumen.html` dan `vosviewer-kata.html`. Jalankan `grafik` dan serahkan `peta/hasil/galeri.html`. Bila R tidak ada, coba pasang R beserta bibliometrix bila lingkungannya mengizinkan. Bila tetap tidak bisa, serahkan `analisis.R` dan katakan belum dijalankan.
+2. Serahkan semua berkas `vosviewer-*.html`. Jalankan `grafik` dan serahkan `peta/hasil/galeri.html`. Bila R tidak ada, coba pasang R beserta bibliometrix bila lingkungannya mengizinkan. Bila tetap tidak bisa, serahkan `analisis.R` dan katakan belum dijalankan.
 3. `pilih`, `teks --unduh`, `nilai-teks`, `matriks`, lalu `isi`, termasuk penilaian mutu. Bila teks penuh tidak ada, ekstraksi dari abstrak boleh, tetapi harus disebut di metode dan keterbatasan.
 4. `lensa`, lalu `celah` dengan `--silang` dan `--cek`. Uji setiap calon celah dengan mencoba membantahnya.
 

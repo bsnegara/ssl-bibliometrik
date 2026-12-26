@@ -183,8 +183,8 @@ def alir(lapis, sisi, judul):
     return svg(L, T, isi, judul)
 
 
-def jejaring(isi_dok, judul, minimal=2, maks=40, label=str, nl=28, hubung=1):
-    """Jaringan kemunculan bersama dari daftar per dokumen; None bila terlalu sedikit."""
+def simpul_sisi(isi_dok, minimal=2, maks=40, hubung=1):
+    """Jaringan kemunculan bersama dari daftar per dokumen: nama, frekuensi, sisi, klaster; None bila terlalu sedikit."""
     f = Counter(k for d in isi_dok for k in set(d))
     pilih = [k for k, v in sorted(f.items(), key=lambda x: (-x[1], x[0])) if v >= minimal][:maks]
     ix = {k: i for i, k in enumerate(pilih)}
@@ -199,8 +199,20 @@ def jejaring(isi_dok, judul, minimal=2, maks=40, label=str, nl=28, hubung=1):
     u = {i: j for j, i in enumerate(pakai)}
     w = {(u[a], u[b]): v for (a, b), v in w.items()}
     pilih = [pilih[i] for i in pakai]
+    return pilih, f, w, jaringan.klaster(len(pilih), w)[0]
+
+
+def ringkas(s):
+    """Rujukan menjadi penulis pertama dan tahun."""
+    return ', '.join(x.strip() for x in s.split(',')[:2])
+
+
+def jejaring(isi_dok, judul, minimal=2, maks=40, label=str, nl=28, hubung=1):
+    j = simpul_sisi(isi_dok, minimal, maks, hubung)
+    if not j:
+        return None
+    pilih, f, w, kl = j
     n, L, T = len(pilih), 760, 560
-    kl, *_ = jaringan.klaster(n, w)
     acak = random.Random(1)
     P = [[acak.random(), acak.random()] for _ in range(n)]
     k0 = 1 / math.sqrt(n)
@@ -385,7 +397,6 @@ def semua(rek, kata, rujukan, internal, institusi, bhs, tahun_ini):
         if a and b:
             h['tiga-bidang'] = alir([(J['neg'], N), (J['kk'], K), (J['sb'], S)], [a, b], J['tiga-bidang'])
     mk = max(2, math.ceil(len(rek) * .02))
-    ringkas = lambda s: ', '.join(x.strip() for x in s.split(',')[:2])
     for nm, l, kw in (('jaringan-kata', kata, {'minimal': mk}), ('ko-sitasi', rujukan, {'minimal': 3, 'label': ringkas, 'hubung': 2}),
                       ('kolaborasi-negara', negara, {'minimal': 1, 'nl': 40}), ('kolaborasi-penulis', penulis, {'maks': 60, 'nl': 40})):
         g = jejaring(l, J[nm], **kw)

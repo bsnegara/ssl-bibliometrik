@@ -4,7 +4,7 @@
 
 ![Sampul SLR Bibliometrik](gambar/sampul.png)
 
-Versi 1.2.0
+Versi 1.3.0
 
 Memandu tinjauan literatur sistematis yang digabung dengan analisis bibliometrik di Claude, dari pencarian sampai celah riset dan draf naskah. Alurnya mengikuti [B-SLR sepuluh langkah](https://doi.org/10.1111/ijmr.12381) dan PRISMA 2020.
 
@@ -13,7 +13,7 @@ Memandu tinjauan literatur sistematis yang digabung dengan analisis bibliometrik
 - "Kerjakan SLR dan bibliometrik tentang ... secara otomatis sampai draf." Claude berhenti di tiga titik persetujuan.
 - "Bantu saya membuat SLR dan bibliometrik tentang ..." untuk bekerja langkah demi langkah.
 
-**Baru di versi 1.2:** peta VOSviewer otomatis masuk ke naskah sebagai gambar. Ini memerlukan Chrome atau Edge; bila tidak ada, simpan gambarnya lewat ikon kamera di peta.
+**Baru di versi 1.3:** semua peta jaringan di naskah, yaitu kopling dokumen, kata kunci, ko-sitasi, dan kolaborasi negara, digambar dengan VOSviewer dan masuk otomatis. Ini memerlukan Chrome atau Edge; bila tidak ada, simpan gambarnya lewat ikon kamera di peta.
 
 **Baru di versi 1.1**
 
@@ -59,7 +59,7 @@ Data contoh diambil dari OpenAlex pada 26 Desember 2026 dan belum disaring.
 
 **Komponen lain:** [VOSviewer Online](https://github.com/neesjanvaneck/VOSviewer-Online), lisensi MIT, hak cipta CWTS, Leiden University. Pemendek tautan di dalamnya dimatikan supaya tidak menghubungi situs luar. bibliometrix tidak disertakan; skrip R memasangnya dari CRAN.
 
-**Sitasi:** Benny Sukma Negara. (2026). *SLR Bibliometrik* (Versi 1.0.0) [Perangkat lunak]. Zenodo. https://doi.org/10.5281/zenodo.25653033. DOI ini menunjuk ke versi 1.0.0; versi 1.2.0 mendapat DOI sendiri setelah dirilis.
+**Sitasi:** Benny Sukma Negara. (2026). *SLR Bibliometrik* (Versi 1.0.0) [Perangkat lunak]. Zenodo. https://doi.org/10.5281/zenodo.25653033. DOI ini menunjuk ke versi 1.0.0; versi 1.3.0 mendapat DOI sendiri setelah dirilis.
 
 **Lisensi:** [MIT](LICENSE), hak cipta 2026 Benny Sukma Negara. VOSviewer Online tetap memakai [lisensinya sendiri](skills/slr-bibliometrik/aset/vosviewer-online.LICENSE.txt).
 

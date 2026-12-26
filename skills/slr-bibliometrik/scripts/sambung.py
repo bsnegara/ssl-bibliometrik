@@ -41,7 +41,7 @@ def cari_peramban():
 def vos_gambar(data, path, sebutan, peramban):
     """Memotret peta VOSviewer Online tanpa tombolnya. Legenda memotong nama panjang, jadi klaster ditulis dengan nomor."""
     d = copy.deepcopy(data)
-    d['config']['parameters'].update(simple_ui=True, max_label_length=30)
+    d['config']['parameters'].update(simple_ui=True, max_label_length=30, zoom_level=0.88)
     for x in d['network']['clusters']:
         x['label'] = x['label'] if x['label'] == 'Tanpa klaster' else f'{sebutan} {x["cluster"]}'
     t = tempfile.mkdtemp()

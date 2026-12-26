@@ -4,7 +4,7 @@ type: software
 title: "SLR Bibliometrik: plugin Claude untuk tinjauan literatur sistematis dan analisis bibliometrik"
 authors:
   - name: "Benny Sukma Negara"
-version: 1.2.0
+version: 1.3.0
 date-released: 2026-12-26
 identifiers:
   - type: doi

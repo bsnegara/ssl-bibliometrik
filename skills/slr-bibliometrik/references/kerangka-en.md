@@ -118,11 +118,11 @@ The corpus holds {{n_dipetakan}} documents published from {{tahun_awal}} to {{ta
 
 ![{{gbr.bradford}}. Bradford zones](gambar:bradford)
 
-[TULIS: who and from where. Read {{gbr.negara-scp-mcp}} and {{gbr.kolaborasi-negara}}; {{persen_lintas_negara}} of documents with a recorded country were written across countries.]
+[TULIS: who and from where. Read {{gbr.negara-scp-mcp}} and {{gbr.vosviewer-negara}}; {{persen_lintas_negara}} of documents with a recorded country were written across countries.]
 
 ![{{gbr.negara-scp-mcp}}. Country of the first author, by single-country (SCP) and multiple-country (MCP) publications](gambar:negara-scp-mcp)
 
-![{{gbr.kolaborasi-negara}}. Country collaboration network](gambar:kolaborasi-negara)
+![{{gbr.vosviewer-negara}}. Country collaboration network, displayed with VOSviewer Online](gambar:vosviewer-negara)
 
 #### Foundational documents and references
 
@@ -136,9 +136,9 @@ The corpus holds {{n_dipetakan}} documents published from {{tahun_awal}} to {{ta
 
 ![{{gbr.historiograf}}. Historiograph of citations within the corpus](gambar:historiograf)
 
-[TULIS: read {{gbr.ko-sitasi}}: which groups of references are shared, and which traditions remain separate.]
+[TULIS: read {{gbr.vosviewer-ko-sitasi}}: which groups of references are shared, and which traditions remain separate.]
 
-![{{gbr.ko-sitasi}}. Reference co-citation network](gambar:ko-sitasi)
+![{{gbr.vosviewer-ko-sitasi}}. Reference co-citation network, displayed with VOSviewer Online](gambar:vosviewer-ko-sitasi)
 
 #### Themes and how they shift
 

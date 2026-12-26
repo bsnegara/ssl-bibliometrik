@@ -746,7 +746,8 @@ def peta(p, a):
     os.makedirs(out('grafik'), exist_ok=True)
     for f in os.listdir(out('grafik')):
         os.remove(out('grafik', f))
-    for k, v in grafik.semua(rek, kata, [[jdl.get(x, x) for x in s] for s in ref],
+    rujukan = [[jdl.get(x, x) for x in s] for s in ref]
+    for k, v in grafik.semua(rek, kata, rujukan,
                              [(r['id'], x['id']) for r, s in zip(rek, ref) for x, m in zip(rek, milik) if m and m in s and x is not r],
                              [impor.institusi(r['afiliasi']) for r in rek], bhs, datetime.date.today().year).items():
         tulis_teks(out('grafik', k + '.svg'), v)
@@ -754,6 +755,7 @@ def peta(p, a):
         tulis_teks(out('gambar-6-klaster-tahun.svg'), waktu_svg(rek, lab, nm, ciri, tahun, bhs))
     vos(out, rek, lab, sama, nc, pil, lk, kb, fk)
     vos_online(p)
+    vos_bersama(p, rujukan, [bagi(r['negara']) for r in rek])
 
     p.data['peta'] = {
         'n': n, 'cakupan': ket, 'tahun': [min(th), max(th)], 'referensi': kol, 'n_referensi': nref,
@@ -839,22 +841,44 @@ def vos_online(p):
         tulis_teks(p.p('peta', 'vosviewer-kata.html'), sambung.vos_html(d, 'Keyword co-occurrence'))
 
 
+def vos_bersama(p, rujukan, negara):
+    """Peta VOSviewer untuk ko-sitasi rujukan dan kerja sama negara."""
+    for nm, l, kw, label, bobot, jd in (
+            ('ko-sitasi', rujukan, {'minimal': 3, 'hubung': 2}, grafik.ringkas, 'Citations', 'Reference co-citation'),
+            ('negara', negara, {'minimal': 1}, str, 'Documents', 'Country collaboration')):
+        for e in ('json', 'html', 'png'):
+            if os.path.exists(p.p('peta', f'vosviewer-{nm}.{e}')):
+                os.remove(p.p('peta', f'vosviewer-{nm}.{e}'))
+        j = grafik.simpul_sisi(l, **kw)
+        if not j:
+            continue
+        nama, f, w, kl = j
+        kelompok = defaultdict(list)
+        for x, c in zip(nama, kl):              # nama sudah terurut menurut frekuensi
+            kelompok[c or max(kl) + 1].append(label(x))
+        d = sambung.vos_json([{'id': i + 1, 'label': label(x), 'cluster': c or max(kl) + 1, 'nama': x, 'weights': {bobot: f[x]}}
+                              for i, (x, c) in enumerate(zip(nama, kl))], w,
+                             {c: ', '.join(v[:2]) for c, v in sorted(kelompok.items())}, jd, f'{len(nama)} items', '<div>{nama}</div>')
+        tulis_teks(p.p('peta', f'vosviewer-{nm}.json'), json.dumps(d, ensure_ascii=False))
+        tulis_teks(p.p('peta', f'vosviewer-{nm}.html'), sambung.vos_html(d, jd))
+
+
 def potret_vos(p):
     """Gambar peta VOSviewer untuk naskah. Tanpa peramban, pengguna menyimpannya sendiri lewat tombol kamera."""
-    ada = [x for x in ('dokumen', 'kata') if os.path.exists(p.p('peta', f'vosviewer-{x}.json'))]
+    ada = [x for x in ('dokumen', 'kata', 'ko-sitasi', 'negara') if os.path.exists(p.p('peta', f'vosviewer-{x}.json'))]
     for x in ada:                               # gambar dari peta lama tidak boleh ikut masuk naskah
         if os.path.exists(p.p('peta', f'vosviewer-{x}.png')):
             os.remove(p.p('peta', f'vosviewer-{x}.png'))
     b, gagal = sambung.cari_peramban(), []
     for x in ada:
         if not b or not sambung.vos_gambar(baca_json(p.p('peta', f'vosviewer-{x}.json')), p.p('peta', f'vosviewer-{x}.png'),
-                                           {'dokumen': 'Cluster', 'kata': 'Group'}[x] if p.data.get('peta', {}).get('bahasa') == 'en'
-                                           else {'dokumen': 'Klaster', 'kata': 'Kelompok'}[x], b):
+                                           ('Cluster' if x == 'dokumen' else 'Group') if p.data.get('peta', {}).get('bahasa') == 'en'
+                                           else ('Klaster' if x == 'dokumen' else 'Kelompok'), b):
             gagal.append(x)
     if gagal:
         print('PERHATIAN: gambar VOSviewer belum dibuat karena ' + ('Chrome atau Edge tidak ditemukan' if not b else 'peramban gagal memotret')
-              + '. Buka ' + ' dan '.join(f'vosviewer-{x}.html' for x in gagal) + ', klik ikon kamera, lalu simpan gambarnya sebagai '
-              + ' dan '.join(f'peta/vosviewer-{x}.png' for x in gagal) + '.')
+              + '. Buka ' + ', '.join(f'vosviewer-{x}.html' for x in gagal) + ', klik ikon kamera, lalu simpan gambarnya sebagai '
+              + ', '.join(f'peta/vosviewer-{x}.png' for x in gagal) + '.')
     elif ada:
         print('Gambar VOSviewer untuk naskah: ' + ', '.join(f'peta/vosviewer-{x}.png' for x in ada))
 
@@ -1658,9 +1682,9 @@ def tabel_naskah(p, nm, bhs, tanda):
               f'Cosine weights; Louvain, resolution {m["resolusi"]}; minimum cluster size {m["min_klaster"]}')],
              [L('Kemunculan bersama', 'Co-occurrence'), L('Kata kunci', 'Keywords'), L(f'Muncul di minimal {m["min_kata"]} dokumen; indeks ekuivalensi; tesaurus: {"ya" if m["tesaurus"] else "tidak"}',
               f'At least {m["min_kata"]} documents; equivalence index; thesaurus: {"yes" if m["tesaurus"] else "no"}')]]
-        if cari_gambar(p, 'vosviewer-dokumen') or cari_gambar(p, 'vosviewer-kata'):
-            b.append([L('Tampilan jaringan', 'Network display'), L('Dokumen dan kata kunci', 'Documents and keywords'),
-                      L('Tata letak VOSviewer Online; klaster dari Louvain di atas', 'VOSviewer Online layout; clusters from Louvain above')])
+        if any(cari_gambar(p, f'vosviewer-{x}') for x in ('dokumen', 'kata', 'ko-sitasi', 'negara')):
+            b.append([L('Tampilan jaringan', 'Network display'), L('Dokumen, kata kunci, rujukan, negara', 'Documents, keywords, references, countries'),
+                      L('Tata letak VOSviewer Online; klaster dari algoritma Louvain', 'VOSviewer Online layout; Louvain clusters')])
         if p.data.get('grafik_r'):
             b += [[L('Peta tematik dan evolusi tema', 'Thematic map and evolution'), L('Kata kunci', 'Keywords'), f'bibliometrix {p.data["grafik_r"]["bibliometrix"]}; Louvain; ' + L('250 kata teratas', 'top 250 terms')],
                   [L('Ko-sitasi', 'Co-citation'), L('Rujukan', 'References'), L('Dikutip minimal 3 dokumen; 40 rujukan teratas; Louvain', 'Cited by at least 3 documents; top 40; Louvain')],
@@ -1764,9 +1788,10 @@ def draf(p, a):
         tulis_teks(p.p('prisma.svg'), gambar.prisma(hitung_prisma(p), a.bahasa))
     alur(p)
     gambar_telaah(p)
-    if not cari_gambar(p, 'vosviewer-kata'):    # jaringan kata kunci versi R atau Python menggantikannya
-        s = re.sub(r', (ditampilkan dengan|displayed with) VOSviewer Online(?=\]\(gambar:vosviewer-kata)', '', s)
-        s = s.replace('vosviewer-kata', 'jaringan-kata')
+    for x, ganti in (('kata', 'jaringan-kata'), ('ko-sitasi', 'ko-sitasi'), ('negara', 'kolaborasi-negara')):
+        if not cari_gambar(p, f'vosviewer-{x}'):    # versi R atau Python menggantikannya
+            s = re.sub(r', (ditampilkan dengan|displayed with) VOSviewer Online(?=\]\(gambar:vosviewer-' + x + ')', '', s)
+            s = s.replace(f'vosviewer-{x}', ganti)
     tak = {g for g in re.findall(r'!\[.*?\]\(gambar:(.+?)\)', s) if not cari_gambar(p, g)}
 
     def saring_paragraf(m):                    # gambar yang tidak ada dibuang; paragrafnya tinggal menyebut gambar yang tersisa

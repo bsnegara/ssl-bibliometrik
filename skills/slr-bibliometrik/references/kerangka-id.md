@@ -118,11 +118,11 @@ Korpus berisi {{n_dipetakan}} dokumen terbitan {{tahun_awal}} sampai {{tahun_akh
 
 ![{{gbr.bradford}}. Zona Bradford](gambar:bradford)
 
-[TULIS: siapa dan dari mana. Baca {{gbr.negara-scp-mcp}} dan {{gbr.kolaborasi-negara}}; {{persen_lintas_negara}} dokumen yang negaranya tercatat ditulis lintas negara.]
+[TULIS: siapa dan dari mana. Baca {{gbr.negara-scp-mcp}} dan {{gbr.vosviewer-negara}}; {{persen_lintas_negara}} dokumen yang negaranya tercatat ditulis lintas negara.]
 
 ![{{gbr.negara-scp-mcp}}. Negara penulis pertama, menurut kerja sama satu negara (SCP) dan lintas negara (MCP)](gambar:negara-scp-mcp)
 
-![{{gbr.kolaborasi-negara}}. Jaringan kolaborasi negara](gambar:kolaborasi-negara)
+![{{gbr.vosviewer-negara}}. Jaringan kolaborasi negara, ditampilkan dengan VOSviewer Online](gambar:vosviewer-negara)
 
 #### Dokumen dan rujukan yang menjadi dasar
 
@@ -136,9 +136,9 @@ Korpus berisi {{n_dipetakan}} dokumen terbitan {{tahun_awal}} sampai {{tahun_akh
 
 ![{{gbr.historiograf}}. Historiograf sitasi di dalam korpus](gambar:historiograf)
 
-[TULIS: baca {{gbr.ko-sitasi}}: kelompok rujukan apa yang dipakai bersama, dan tradisi mana yang masih terpisah.]
+[TULIS: baca {{gbr.vosviewer-ko-sitasi}}: kelompok rujukan apa yang dipakai bersama, dan tradisi mana yang masih terpisah.]
 
-![{{gbr.ko-sitasi}}. Jaringan ko-sitasi rujukan](gambar:ko-sitasi)
+![{{gbr.vosviewer-ko-sitasi}}. Jaringan ko-sitasi rujukan, ditampilkan dengan VOSviewer Online](gambar:vosviewer-ko-sitasi)
 
 #### Tema dan pergeserannya
 
