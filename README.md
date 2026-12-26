@@ -45,4 +45,6 @@ Data contoh diambil dari OpenAlex pada 26 Desember 2026 dan belum disaring.
 
 **Komponen lain:** [VOSviewer Online](https://github.com/neesjanvaneck/VOSviewer-Online), lisensi MIT, hak cipta CWTS, Leiden University. Pemendek tautan di dalamnya dimatikan supaya tidak menghubungi situs luar. bibliometrix tidak disertakan; skrip R memasangnya dari CRAN.
 
+**Lisensi:** [MIT](LICENSE), hak cipta 2026 Benny Sukma Negara. VOSviewer Online tetap memakai [lisensinya sendiri](skills/slr-bibliometrik/aset/vosviewer-online.LICENSE.txt).
+
 Proyek mandiri, bukan produk resmi Anthropic, CWTS, atau pengembang bibliometrix.
