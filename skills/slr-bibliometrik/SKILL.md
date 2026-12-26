@@ -1,6 +1,6 @@
 ---
 name: slr-bibliometrik
-description: Memandu tinjauan literatur sistematis (SLR) yang digabung dengan analisis bibliometrik, yaitu protokol, pencarian OpenAlex, gabung ekspor Scopus, Web of Science, atau PubMed, buang duplikat, penyaringan, peta klaster, pemilihan artikel, matriks ekstraksi, celah riset, diagram PRISMA, dan draf naskah. Pakai saat pengguna menyebut SLR, systematic review, bibliometrik, PRISMA, VOSviewer, bibliometrix, atau peta riset. Bila pengguna minta semuanya dikerjakan otomatis, pakai slr-otomatis.
+description: Memandu tinjauan literatur sistematis (SLR) yang digabung dengan analisis bibliometrik, yaitu protokol, pencarian OpenAlex, gabung ekspor Scopus, Web of Science, atau PubMed, buang duplikat, penyaringan, peta klaster, grafik bibliometrix di R, pemilihan artikel, matriks ekstraksi, celah riset, diagram PRISMA, dan draf naskah. Pakai saat pengguna menyebut SLR, systematic review, bibliometrik, PRISMA, VOSviewer, bibliometrix, atau peta riset. Bila pengguna minta semuanya dikerjakan otomatis, pakai slr-otomatis.
 ---
 
 # SLR Bibliometrik
@@ -23,12 +23,16 @@ Folder kerja di Claude tidak bertahan antarsesi. Di akhir setiap sesi, kemas `pr
 ## Langkah
 
 ### 1. Protokol
-Salin `${CLAUDE_SKILL_DIR}/references/protokol.md` ke `proyek-slr/protokol.md`. Tanyakan yang belum jelas dalam satu pesan saja: pertanyaan penelitian, batas tahun dan bahasa, basis data yang bisa diakses, siapa kedua penyaring, dan jurnal tujuan. Isi sisanya sebagai usulan. Minta pengguna menyetujui pertanyaan dan kriteria sebelum menyaring. Perubahan setelah itu dicatat di bagian "Penyimpangan".
+    rancang rancangan.json
+
+Susun `rancangan.json` menurut `${CLAUDE_SKILL_DIR}/references/protokol.md`. Isinya PICOC, pertanyaan beserta analisis dan alatnya, kriteria inklusi dan eksklusi berkode, butir mutu, lensa tema, dan tinjauan terdahulu. Tanyakan yang belum jelas dalam satu pesan saja: pertanyaan penelitian, batas tahun dan bahasa, basis data yang bisa diakses, siapa kedua penyaring, dan jurnal tujuan. Isi sisanya sebagai usulan. Cari tinjauan terdahulu sebelum menetapkan pertanyaan, supaya kebaruannya jelas. Minta pengguna menyetujui pertanyaan dan kriteria sebelum menyaring. Perubahan setelah itu dicatat di bagian "Penyimpangan".
 
 ### 2. Kueri dan artikel gold
-Minta 5 sampai 15 artikel yang menurut pengguna wajib tertangkap, lalu simpan DOI atau judulnya di `gold.txt`, satu per baris. Susun kueri per konsep: sinonim digabung OR, antarkonsep digabung AND. Tulis juga versi Scopus (`TITLE-ABS-KEY`) dan Web of Science (`TS=`) supaya pengguna bisa menjalankannya sendiri.
+Minta 5 sampai 15 artikel yang menurut pengguna wajib tertangkap, lalu simpan DOI atau judulnya di `gold.txt`, satu per baris. Kueri disusun `rancang` dari Population, Intervention, dan Context saja: sinonim digabung OR, antarunsur digabung AND. Jangan menambahkan istilah pembanding atau luaran. Versi Scopus, Web of Science, PubMed, dan IEEE Xplore ada di `protokol.md` supaya pengguna bisa menjalankannya sendiri.
 
-    cari '("frasa satu" OR sinonim) AND "frasa dua"' --dari 2018 --sampai 2026
+    cari                  # memakai kueri dari rancangan
+
+Hasil di bawah 150 atau di atas 2.000 rekaman mendapat peringatan. Perbaiki istilahnya di rancangan, bukan dengan kueri lepas.
 
 ### 3. Gabung dan ukur
     gabung berkas1.csv berkas2.txt proyek-slr/mentah/openalex-1.csv --tahun 2018-2026 --bahasa en,id
@@ -52,6 +56,11 @@ Bila pengguna ingin dibantu, baca judul dan abstrak setiap rekaman terhadap krit
 
 Serahkan `saringan.xlsx`. Penyaring mengisi `penyaring_1` dan `penyaring_2` secara terpisah, dan sebaiknya menyembunyikan kolom usulan sampai selesai. **Jangan pernah mengisi kolom penyaring atau keputusan akhir atas nama orang**, juga bila diminta "isi saja semuanya". Tawarkan usulan sebagai gantinya.
 
+    bola-salju            # rujukan dan pengutip dari dokumen yang lolos, satu putaran
+    uji-buta              # lembar 15 persen tanpa usulan AI
+
+Hasil `bola-salju` baru berupa berkas mentah. Gabungkan dan saring seperti yang lain. Bila tidak disaring, sebutkan jumlahnya sebagai keterbatasan. Lembar `uji-buta.xlsx` diisi orang; jalankan perintahnya lagi untuk menghitung kesepakatan dan kappa.
+
 ### 5. Peta bibliometrik
     peta --tesaurus tesaurus.txt --bahasa-gambar en
 
@@ -60,7 +69,7 @@ Serahkan `saringan.xlsx`. Penyaring mengisi `penyaring_1` dan `penyaring_2` seca
 - Untuk menamai klaster, baca judul dan abstrak dokumen inti di `klaster.csv`, bukan kata kuncinya saja. Usulkan nama beserta dua dokumen yang mendukungnya, lalu `nama "1=..." "2=..."` setelah pengguna setuju.
 - Sampaikan semua baris PERHATIAN.
 - **VOSviewer.** `peta/vosviewer-dokumen.html` dan `peta/vosviewer-kata.html` adalah peta interaktif VOSviewer Online dalam satu berkas; serahkan keduanya, tinggal dibuka di peramban. Untuk aplikasi desktop: Create > Create a map based on network data, lalu pilih `vos-*-map.txt` dan `vos-*-network.txt`. Klaster di dalamnya adalah hasil skrip ini, bukan algoritma VOSviewer.
-- **bibliometrix dan biblioshiny.** `peta/analisis.R` menghitung ringkasan, Bradford, Lotka, peta tematik, tren topik, ko-sitasi, dan kolaborasi negara. Bila `Rscript` tersedia, jalankan `Rscript proyek-slr/peta/analisis.R`, baca `hasil/catatan.txt`, dan periksa gambarnya. Bila tidak, serahkan folder `peta` dan minta pengguna menjalankannya di komputernya. `Rscript analisis.R shiny` membuka biblioshiny; muat `korpus.xlsx`. Jangan menulis angka bibliometrix sebelum skripnya benar-benar berjalan.
+- **bibliometrix dan biblioshiny.** Jalankan `grafik`. Perintah ini memakai bibliometrix di R untuk membuat 30 lebih gambar: Bradford, Lotka, SCP dan MCP, historiograf, ko-sitasi, peta tematik, evolusi tema, tren topik, lonjakan kata kunci, kolaborasi, dan lainnya. Serahkan `peta/hasil/galeri.html` dan baca `hasil/catatan.txt`. Periksa setiap gambar sebelum menulis tentangnya. Bila R tidak tersedia, serahkan folder `peta` dan minta pengguna menjalankan `Rscript analisis.R` di komputernya; naskah tetap bisa disusun, tetapi hanya dengan gambar dari skrip Python. `Rscript analisis.R shiny` membuka biblioshiny; muat `korpus.xlsx`. Jangan menulis angka bibliometrix sebelum skripnya benar-benar berjalan.
 
 ### 6. Pilih artikel untuk telaah mendalam
     pilih                 # semua, disarankan bila paling banyak sekitar 140
@@ -71,13 +80,14 @@ Urutan berdasarkan sitasi merugikan artikel baru dan topik kecil. Tunjukkan daft
 ### 7. Teks penuh dan ekstraksi
     teks --unduh          # PDF akses terbuka saja
 
-Sisanya diunduh pengguna lewat akses resminya, disimpan sebagai `teks/<id>.pdf`. Pengguna mengisi `teks_penuh` dan `alasan_teks_penuh` di `saringan.xlsx`.
+Sisanya diunduh pengguna lewat akses resminya, disimpan sebagai `teks/<id>.pdf`. Pengguna mengisi `teks_penuh` dan `alasan_teks_penuh` di `saringan.xlsx`. Bila pengguna memakai `mode ai`, baca setiap teks penuh, lalu jalankan `nilai-teks berkas.csv` dengan kolom `id,putusan,kode,dasar`. Artikel tanpa teks dicatat sebagai tidak diperoleh.
 
     matriks --kolom "dataset,metode,metrik,temuan utama"
 
-Turunkan kolomnya dari pertanyaan penelitian. Untuk mengisi, buka PDF-nya, simpan teksnya ke `teks/<id>.txt` (misalnya dengan `pdftotext`), lalu tulis CSV `id,kolom,nilai,kutipan,asal` dan jalankan `isi berkas.csv`. Kolom `asal` berisi `teks` atau `abstrak`. Perintah itu menolak kutipan yang tidak ada di sumbernya dan tidak menimpa sel yang sudah terisi. Isian dari abstrak harus disebut demikian di naskah. Yang tidak ada di teks ditulis "tidak dilaporkan". Minta pengguna memeriksa contoh acak, paling sedikit 10 persen atau 5 studi.
+Turunkan kolomnya dari pertanyaan penelitian. Butir mutu dari rancangan ditambahkan otomatis sebagai kolom QA, dan penilaiannya juga harus disertai kutipan. Kolom berisi angka atau persen otomatis menjadi gambar rentang di naskah. Untuk mengisi, buka PDF-nya, simpan teksnya ke `teks/<id>.txt` (misalnya dengan `pdftotext`), lalu tulis CSV `id,kolom,nilai,kutipan,asal` dan jalankan `isi berkas.csv`. Kolom `asal` berisi `teks` atau `abstrak`. Perintah itu menolak kutipan yang tidak ada di sumbernya dan tidak menimpa sel yang sudah terisi. Isian dari abstrak harus disebut demikian di naskah. Yang tidak ada di teks ditulis "tidak dilaporkan". Minta pengguna memeriksa contoh acak, paling sedikit 10 persen atau 5 studi.
 
 ### 8. Celah riset
+    lensa                 # tema, irisan, dan gambar UpSet
     celah --silang "metode,populasi" --cek '"topik A" AND "topik B"'
 
 Baca `celah-bukti.md`. Isinya kandidat, bukan kesimpulan. Untuk setiap celah yang diusulkan:
@@ -85,6 +95,8 @@ Baca `celah-bukti.md`. Isinya kandidat, bukan kesimpulan. Untuk setiap celah yan
 2. Coba bantah dulu. Cari dengan sinonim dan bahasa lain lewat `--cek`, lalu baca dokumen terdekat. Kandidat berkesan "kemungkinan bukan celah" jangan dipakai tanpa alasan kuat.
 3. Jelaskan mengapa celah itu penting. "Belum ada yang meneliti" saja bukan alasan.
 4. Tutup dengan satu pertanyaan yang bisa diteliti.
+
+Pakai 3 sampai 5 celah yang saling menyambung (G1, G2, dan seterusnya). Masing-masing bertumpu pada bukti dari jenis berbeda: angka peta, irisan lensa, dan teks penuh. Tutup dengan agenda riset yang menunjuk celahnya.
 
 Tulis "sedikit di korpus ini", bukan "belum pernah ada", kecuali pencariannya memang mendukung.
 
@@ -98,6 +110,11 @@ Tulis "sedikit di korpus ini", bukan "belum pernah ada", kecuali pencariannya me
     susun
 
 `draf` membuat `draf.md`. Ganti setiap `[TULIS: ...]`, lalu `susun` menghasilkan `naskah.docx`, `naskah.md`, dan `pustaka.bib`.
+- Kerangkanya memuat tabel PICOC, kriteria, pertanyaan, kueri, dan mutu, serta satu subbagian Hasil untuk setiap pertanyaan. Tulis setiap bagian sebagai paragraf yang membandingkan studi dan menjelaskan sebabnya. Jangan mendaftar artikel satu per satu.
+- Nomor gambar dan tabel memakai `{{gbr.nama}}` dan `{{tbl.nama}}`, jadi urutannya selalu benar. Setiap gambar dan tabel harus dibahas di teks. Buang gambar yang tidak dibahas.
+- `[DIISI PENULIS: ...]` dipakai untuk bagian yang hanya diketahui penulis.
+- Telusuri baris KOHERENSI: pertanyaan yang belum dijawab di Hasil atau Simpulan, gambar yang tidak dibahas, celah yang kurang bukti, dan paragraf satu kalimat.
+- Buka `naskah.docx` dan periksa tampilannya sebelum diserahkan.
 - Angka dari data ditulis sebagai token, misalnya `{{n_dipetakan}}`. Angka dari sebuah studi boleh ditulis langsung bila kalimatnya menyitasi studi itu.
 - Sitasi ditulis `[@id]` atau `[@id1; @id2]`. Id yang tidak ada di korpus atau `rujukan-luar.csv` membuat `susun` berhenti.
 - Telusuri semua baris PERIKSA ANGKA. Skrip hanya mencocokkan angka, bukan makna kalimatnya, jadi baca ulang setiap klaim terhadap sumbernya.

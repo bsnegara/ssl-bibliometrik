@@ -13,9 +13,9 @@ Jalankan `status` di awal setiap sesi dan setelah setiap titik persetujuan. Peri
 
 ## Titik persetujuan 1: protokol
 
-Dari topik pengguna, susun sendiri `protokol.md`: pertanyaan, kriteria dengan kode, rentang tahun, bahasa, dan kueri. Jalankan `cari` sebagai uji coba, baca 20 judul, lalu perbaiki kuerinya. Usulkan juga 5 sampai 10 artikel gold, dan minta pengguna menambah atau mengganti.
+Dari topik pengguna, cari tinjauan terdahulu, lalu susun sendiri `rancangan.json`: PICOC, pertanyaan, kriteria dengan kode, butir mutu, lensa tema, rentang tahun, dan bahasa. Jalankan `rancang`. Kuerinya disusun dari Population, Intervention, dan Context saja. Jalankan `cari` sebagai uji coba, baca 20 judul, lalu perbaiki kuerinya. Usulkan juga 5 sampai 10 artikel gold, dan minta pengguna menambah atau mengganti.
 
-Kirim satu pesan: pertanyaan, kriteria, kueri, dan jumlah hasilnya. Tunggu persetujuan. Bila pengguna sudah berkata "lanjut saja tanpa bertanya", lanjutkan dan catat di protokol bahwa belum disetujui.
+Kirim satu pesan: PICOC, pertanyaan, kriteria, kueri, dan jumlah hasilnya. Tunggu persetujuan. Bila pengguna sudah berkata "lanjut saja tanpa bertanya", lanjutkan dan catat di protokol bahwa belum disetujui.
 
 ## Tahap A: korpus dan penyaringan
 
@@ -23,6 +23,8 @@ Kirim satu pesan: pertanyaan, kriteria, kueri, dan jumlah hasilnya. Tunggu perse
 2. Bila korpus lebih dari 300 rekaman, sebutkan jumlahnya dan tawarkan mempersempit topik. Jangan menyaring sebagian lalu diam.
 3. `saring`, lalu baca **setiap** judul dan abstrak, sekitar 25 sekali baca. Tulis usulan beserta kutipannya. Jangan memutuskan lewat pencarian kata kunci.
 4. `usulan`, lalu `mode ai`. Rekaman ragu ikut masuk.
+5. `bola-salju`, lalu gabung dan saring hasilnya. Bila dilewati, tulis jumlahnya sebagai keterbatasan.
+6. `uji-buta`, lalu serahkan lembarnya kepada pengguna.
 
 `mode ai` memakai usulan sebagai keputusan sementara. Semua keluaran mendapat cap PENDAHULUAN sampai orang mengisi kolom penyaring. Jangan menghapus cap itu, dan jangan mengisi kolom penyaring.
 
@@ -33,9 +35,9 @@ Serahkan `saringan.xlsx`. Tunjukkan jumlah masuk dan keluar, semua yang ragu, da
 ## Tahap B: peta, ekstraksi, celah
 
 1. `peta` dengan tesaurus, lalu `nama` setelah membaca dokumen inti setiap klaster.
-2. Serahkan `vosviewer-dokumen.html` dan `vosviewer-kata.html`. Jalankan `Rscript proyek-slr/peta/analisis.R` bila R tersedia. Bila tidak, serahkan skripnya dan katakan belum dijalankan.
-3. `pilih`, `teks --unduh`, `matriks`, lalu `isi`. Bila teks penuh tidak ada, ekstraksi dari abstrak boleh, tetapi harus disebut di metode dan keterbatasan.
-4. `celah` dengan `--silang` dan `--cek`. Uji setiap calon celah dengan mencoba membantahnya.
+2. Serahkan `vosviewer-dokumen.html` dan `vosviewer-kata.html`. Jalankan `grafik` dan serahkan `peta/hasil/galeri.html`. Bila R tidak ada, coba pasang R beserta bibliometrix bila lingkungannya mengizinkan. Bila tetap tidak bisa, serahkan `analisis.R` dan katakan belum dijalankan.
+3. `pilih`, `teks --unduh`, `nilai-teks`, `matriks`, lalu `isi`, termasuk penilaian mutu. Bila teks penuh tidak ada, ekstraksi dari abstrak boleh, tetapi harus disebut di metode dan keterbatasan.
+4. `lensa`, lalu `celah` dengan `--silang` dan `--cek`. Uji setiap calon celah dengan mencoba membantahnya.
 
 ## Titik persetujuan 3: celah dan arah naskah
 
@@ -44,12 +46,12 @@ Kirim 3 sampai 5 celah. Masing-masing berisi pernyataan, bukti, hasil uji bantah
 ## Tahap C: draf
 
 1. `draf`, tulis semua bagian, tambahkan rujukan pendahuluan lewat `rujuk`, lalu `susun`.
-2. Telusuri setiap baris PERIKSA. Baca ulang setiap kalimat yang menyitasi, bandingkan dengan abstrak atau teksnya, dan perbaiki yang berlebihan.
+2. Telusuri setiap baris PERIKSA dan KOHERENSI. Baca ulang setiap kalimat yang menyitasi, bandingkan dengan abstrak atau teksnya, dan perbaiki yang berlebihan.
 3. Bila orang sudah memeriksa penyaringan: `mode orang`, `peta`, `celah`, `susun`. Baca ulang narasinya, karena klaster dan angkanya bisa berubah.
 
 ## Laporan akhir
 
-Mulai dari hasilnya, lalu sebutkan dengan jelas: berapa rekaman yang diputuskan AI, berapa teks penuh yang benar-benar dibaca, recall gold, basis data yang tidak dicari, dan bagian yang harus diisi penulis. Serahkan ZIP `proyek-slr`. Jangan menyebut naskahnya siap kirim.
+Mulai dari hasilnya, lalu sebutkan dengan jelas: berapa rekaman yang diputuskan AI, berapa teks penuh yang benar-benar dibaca, recall gold, hasil uji buta atau keterangan bahwa belum diisi, basis data yang tidak dicari, dan bagian yang harus diisi penulis. Serahkan ZIP `proyek-slr`. Jangan menyebut naskahnya siap kirim.
 
 ## Yang tidak dilakukan
 

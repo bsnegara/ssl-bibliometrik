@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 """SLR + bibliometrik. Hanya butuh Python 3.9+.
 
-Urutan: cari / gabung -> gold -> saring -> usulan -> peta -> pilih -> teks -> matriks -> isi -> celah -> draf -> susun
+Urutan: rancang -> cari / gabung -> gold -> saring -> usulan -> peta -> grafik -> lensa -> pilih -> teks -> nilai-teks -> matriks -> isi
+        -> celah -> draf -> susun
 Tidak yakin sampai mana? Jalankan: status
 Bantuan: python slr.py <perintah> -h
 """
-import argparse, csv, datetime, json, math, os, re, shutil, sys
+import argparse, base64, csv, datetime, json, math, os, random, re, shutil, subprocess, sys
 from collections import Counter, defaultdict
 from html import escape
 
 import celah as cl
-import gambar, impor, jaringan, naskah, sambung, xlsx_mini
+import gambar, grafik, impor, jaringan, naskah, sambung, xlsx_mini
 from impor import KOLOM, PISAH_REF, kunci, kunci_referensi
 
-SARING = ['id', 'judul', 'abstrak', 'tahun', 'sumber', 'doi', 'kata_kunci', 'usulan_ai', 'dasar_ai', 'penyaring_1',
-          'penyaring_2', 'keputusan_akhir', 'alasan', 'teks_penuh', 'alasan_teks_penuh', 'catatan']
+SARING = ['id', 'judul', 'abstrak', 'tahun', 'sumber', 'doi', 'kata_kunci', 'usulan_ai', 'dasar_ai', 'kode_ai', 'penyaring_1',
+          'penyaring_2', 'keputusan_akhir', 'alasan', 'teks_ai', 'alasan_teks_ai', 'dasar_teks_ai', 'teks_penuh', 'alasan_teks_penuh', 'catatan']
 ISIAN = SARING[7:]
 MATRIKS = ['id', 'klaster', 'penulis', 'tahun', 'judul', 'doi']
 
@@ -99,8 +100,88 @@ def bagi(s):
     return [x.strip() for x in (s or '').split(';') if x.strip()]
 
 
+# ---------- rancangan: PICOC, kriteria, kueri ----------
+ASPEK = ('population', 'intervention', 'comparison', 'outcome', 'context')
+KUERI = ('population', 'intervention', 'context')
+
+
+def susun_kueri(r):
+    """Kueri hanya dari P, I, dan C (konteks). Pembanding dan luaran dipakai saat menyaring dan mengekstrak."""
+    k = lambda s: f'"{s}"' if re.search(r'[\s\-]', s) else s
+    gb = lambda x: '(' + ' OR '.join(k(s) for s in r['picoc'][x]['istilah']) + ')'
+    dasar = ' AND '.join(gb(x) for x in KUERI)
+    pm = ' AND '.join('(' + ' OR '.join(f'{k(s)}[tiab]' for s in r['picoc'][x]['istilah']) + ')' for x in KUERI)
+    ie = ' AND '.join('(' + ' OR '.join(f'"All Metadata":{k(s)}' for s in r['picoc'][x]['istilah']) + ')' for x in KUERI)
+    lo, hi = r['tahun']
+    return {'OpenAlex': dasar, 'Scopus': f'TITLE-ABS-KEY({dasar}) AND PUBYEAR > {lo - 1} AND PUBYEAR < {hi + 1}',
+            'Web of Science': f'TS=({dasar}) AND PY=({lo}-{hi})',
+            'PubMed': f'{pm} AND {lo}:{hi}[dp]', 'IEEE Xplore': ie}
+
+
+def rancang(p, a):
+    """Membaca rancangan.json: pertanyaan, PICOC, kriteria, mutu. Menulis protokol.md dan kueri.md."""
+    r = json.load(open(a.berkas, encoding='utf-8'))
+    salah = [f'picoc.{x} belum diisi' for x in ASPEK if not r.get('picoc', {}).get(x, {}).get('isi')]
+    salah += [f'picoc.{x}.istilah perlu paling sedikit dua istilah' for x in KUERI
+              if len(r.get('picoc', {}).get(x, {}).get('istilah') or []) < 2]
+    salah += [f'{x} belum diisi' for x in ('judul', 'pertanyaan', 'kriteria', 'tahun', 'bahasa', 'jenis') if not r.get(x)]
+    salah += [f'kriteria "{k.get("aspek")}" perlu masuk, keluar, dan kode' for k in r.get('kriteria', [])
+              if not (k.get('masuk') and k.get('keluar') and k.get('kode'))]
+    for x in r.get('lensa', []):
+        try:
+            re.compile(x['pola'], re.I)
+        except (KeyError, re.error) as e:
+            salah.append(f'lensa {x.get("kode")}: pola tidak sah ({e})')
+    kd = [k.get('kode') for k in r.get('kriteria', [])]
+    if len(set(kd)) < len(kd):
+        salah.append('kode kriteria ada yang sama')
+    if salah:
+        raise Galat('Rancangan belum lengkap: ' + '; '.join(salah))
+    if p.data.get('rancangan') and p.data['rancangan'] != r and p.data.get('korpus'):
+        print('PERHATIAN: rancangan berubah setelah data terkumpul. Catat alasannya di bagian Penyimpangan.')
+    q = susun_kueri(r)
+    p.data['rancangan'], p.data['kueri'] = r, q
+    N = {'population': 'Population (populasi)', 'intervention': 'Intervention (intervensi)',
+         'comparison': 'Comparison (pembanding)', 'outcome': 'Outcome (luaran)', 'context': 'Context (konteks)'}
+    b = [f'# Protokol: {r["judul"]}', '', f'**Disetujui:** {r.get("disetujui") or "belum"}', '',
+         '## 1. Pertanyaan penelitian', '', '| Kode | Pertanyaan | Dijawab lewat | Analisis | Alat |', '| --- | --- | --- | --- | --- |']
+    b += [f'| {x["kode"]} | {x["teks"]} | {x.get("jenis", "")} | {x.get("analisis", "")} | {x.get("alat", "")} |' for x in r['pertanyaan']]
+    if r.get('tinjauan'):
+        b += ['', '**Tinjauan yang sudah ada**', '', '| DOI | Cakupan | Yang belum dijawab |', '| --- | --- | --- |']
+        b += [f'| {x["doi"]} | {x["cakupan"]} | {x["celah"]} |' for x in r['tinjauan']]
+    b += ['', '## 2. PICOC', '', '| Unsur | Uraian | Istilah pencarian |', '| --- | --- | --- |']
+    b += [f'| {N[x]} | {r["picoc"][x]["isi"]} | '
+          f'{", ".join(r["picoc"][x].get("istilah", [])) if x in KUERI else "tidak dipakai dalam kueri"} |' for x in ASPEK]
+    b += ['', '## 3. Kriteria', '', '| Aspek | Inklusi | Eksklusi | Kode | Tahap |', '| --- | --- | --- | --- | --- |']
+    b += [f'| {k["aspek"]} | {k["masuk"]} | {k["keluar"]} | {k["kode"]} | {k.get("tahap", "semua")} |' for k in r['kriteria']]
+    b += ['', '## 4. Kueri', '', 'Disusun dari P, I, dan konteks. Pembanding dan luaran sengaja tidak dimasukkan, karena '
+          'abstrak sering tidak menyebutnya dan artikel relevan bisa luput.', '']
+    b += [f'**{x}**\n\n    {y}\n' for x, y in q.items()]
+    b += ['## 5. Penilaian mutu', '', 'Nilai 1 (ya), 0.5 (sebagian), 0 (tidak).', '']
+    b += [f'- {x["kode"]}: {x["teks"]}' for x in r.get('mutu', [])] or ['Belum ditentukan.']
+    if r.get('lensa'):
+        b += ['', '**Lensa tema** (pola kata pada judul, abstrak, dan kata kunci)', '']
+        b += [f'- {x["kode"]} {x["nama"]}: `{x["pola"]}`' for x in r['lensa']]
+    b += ['', '## 6. Penyimpangan dari protokol', '', '| Tanggal | Perubahan | Alasan |', '| --- | --- | --- |']
+    f, lama = p.p('protokol.md'), ''
+    if os.path.exists(f):
+        lama = open(f, encoding='utf-8').read().partition('| Tanggal | Perubahan | Alasan |\n| --- | --- | --- |')[2]
+        cadangkan(f)
+    tulis_teks(f, '\n'.join(b) + (lama or '\n'))
+    p.simpan('rancang', r['judul'])
+    print(f'{f}: {len(r["pertanyaan"])} pertanyaan, {len(r["kriteria"])} kriteria, {len(r.get("mutu", []))} butir mutu')
+    for x, y in q.items():
+        print(f'{x}: {y}')
+
+
 # ---------- mencari dan menggabung ----------
 def cari(p, a):
+    rc = p.data.get('rancangan')
+    if not a.kueri and not rc:
+        raise Galat('Tulis kuerinya, atau jalankan rancang lebih dulu supaya kueri disusun dari PICOC.')
+    a.kueri = a.kueri or p.data['kueri']['OpenAlex']
+    th = rc['tahun'] if rc else [datetime.date.today().year - 10, datetime.date.today().year]
+    a.dari, a.sampai = a.dari or th[0], a.sampai or th[1]
     r, total = impor.cari_openalex(a.kueri, a.dari, a.sampai, min(a.maks, 10000))
     if total and not r:
         raise Galat(f'Ada {total} rekaman, lebih dari batas {a.maks}. Persempit kueri, atau naikkan --maks. '
@@ -118,12 +199,59 @@ def cari(p, a):
          'jumlah': len(r), 'berkas': os.path.basename(f)})
     p.simpan('cari', f'OpenAlex, {a.kueri}, {a.dari}-{a.sampai}: {len(r)}')
     print(f'{len(r)} rekaman dari OpenAlex disimpan di {f}')
+    if len(r) < 150 or len(r) > 2000:
+        print('PERHATIAN: ' + ('hasilnya sedikit. Periksa sinonim Population, Intervention, dan Context sebelum lanjut.' if len(r) < 150
+                               else 'hasilnya banyak untuk disaring. Pertimbangkan mempersempit Context atau rentang tahun.')
+              + ' Patokan praktis: 150 sampai 2.000 rekaman.')
     if len(r) < total:
         print(f'PERHATIAN: OpenAlex melaporkan {total}; {total - len(r)} tidak berjudul atau tidak terkirim.')
 
 
+def bola_salju(p, a):
+    """Satu putaran bola salju dari dokumen yang lolos penyaringan; hasil baru digabung dan disaring seperti yang lain."""
+    rc, kor = p.data.get('rancangan'), p.korpus()
+    if not rc:
+        raise Galat('Jalankan rancang lebih dulu; bola salju memakai istilah Population dan Intervention sebagai pembatas.')
+    masuk = {i for i, b in ((b['id'], b) for b in p.saringan()) if putusan(b) == 'I'}
+    inti = {r['id_openalex'] for r in kor if r['id'] in masuk and r['id_openalex']}
+    if not inti:
+        raise Galat('Belum ada dokumen yang lolos penyaringan dan punya id OpenAlex. Jalankan lengkapi lebih dulu.')
+    f = Counter(x for r in kor if r['id'] in masuk for x in set(r['ref_openalex'].split(PISAH_REF)) if x)
+    rujukan = {x for x, n in f.items() if n >= a.min} - {r['id_openalex'] for r in kor}
+    gb = lambda x: '(' + ' OR '.join(f'"{s}"' for s in rc['picoc'][x]['istilah']) + ')'
+    q = ' AND '.join(gb(x) for x in ('population', 'intervention'))
+    h = impor.bola_salju(inti, rujukan, q, *rc['tahun'])
+    # yang sudah pernah ditemukan, termasuk yang keluar karena batas awal, tidak dihitung baru
+    ada = {(kunci(r['judul']), r['tahun']) for r in kor} | {r['doi'] for r in kor if r['doi']}
+    for g in os.listdir(p.p('mentah')) if os.path.isdir(p.p('mentah')) else []:
+        for r in impor.baca_berkas(p.p('mentah', g))[0]:
+            ada |= {(kunci(r['judul']), r['tahun'])} | ({r['doi']} if r['doi'] else set())
+    baru = [r for r in h if r['doi'] not in ada and (kunci(r['judul']), r['tahun']) not in ada]
+    p.data['bola'] = {'inti': len(inti), 'terkait': len(h), 'baru': len(baru)}
+    print(f'Bola salju dari {len(inti)} dokumen: {len(h)} rekaman terkait, {len(baru)} belum pernah ditemukan')
+    if not baru:
+        p.simpan('bola-salju', f'{len(h)} terkait, 0 baru')
+        return
+    n = 1
+    while os.path.exists(p.p('mentah', f'bola-salju-{n}.csv')):
+        n += 1
+    f = p.p('mentah', f'bola-salju-{n}.csv')
+    tulis_csv(f, KOLOM, baru)
+    p.data.setdefault('pencarian', []).append(
+        {'tanggal': datetime.date.today().isoformat(), 'basis': 'OpenAlex, bola salju', 'kueri': f'dirujuk atau merujuk {len(inti)} dokumen; {q}',
+         'dari': rc['tahun'][0], 'sampai': rc['tahun'][1], 'jumlah': len(baru), 'berkas': os.path.basename(f)})
+    p.simpan('bola-salju', f'{len(h)} terkait, {len(baru)} baru')
+    print(f'Disimpan di {f}. Ulangi gabung dengan berkas ini, lalu saring dan usulan untuk yang baru.')
+
+
 def gabung(p, a):
     semua, sumber = [], []
+    rc = p.data.get('rancangan') or {}
+    if rc:
+        a.tahun = a.tahun or '-'.join(map(str, rc['tahun']))
+        a.bahasa = a.bahasa or ','.join(rc['bahasa'])
+    rapi = lambda s: re.sub(r'[\s\-]+', ' ', s.lower()).strip()
+    boleh = [rapi(x) for x in rc.get('jenis', [])] if not a.tanpa_jenis else []
     for f in a.berkas:
         try:
             r, asal = impor.baca_berkas(f)
@@ -146,6 +274,8 @@ def gabung(p, a):
             sebelum[f'Di luar tahun {a.tahun}'] += 1
         elif bhs and r['bahasa'] and not any(b in r['bahasa'] for b in bhs):
             sebelum['Bahasa lain'] += 1
+        elif boleh and jns and not any(b in rapi(jns) for b in boleh):
+            sebelum['Jenis dokumen lain'] += 1
         elif any(x.strip().lower() in jns for x in (a.tanpa_jenis or '').split(',') if x.strip()):
             sebelum['Jenis dokumen lain'] += 1
         else:
@@ -220,6 +350,7 @@ def gold(p, a):
     if not baris:
         raise Galat('Berkas gold kosong. Isi satu DOI atau judul per baris.')
     p.data['gold'] = [ada, len(baris)]
+    p.data['gold_rinci'] = [[b, b not in luput] for b in baris]
     p.simpan('gold', f'{ada}/{len(baris)}')
     print(f'Recall terhadap artikel gold: {ada}/{len(baris)} = {100 * ada / len(baris):.0f}%')
     for b in luput:
@@ -248,6 +379,14 @@ def pakai_ai(b):
                 and not any(b.get(k) for k in ('penyaring_1', 'penyaring_2', 'keputusan_akhir')))
 
 
+def putusan_teks(b):
+    """(putusan, alasan) tahap teks penuh. Pada mode ai, sel yang kosong memakai penilaian AI."""
+    v = norm_putusan(b.get('teks_penuh'), ('I', 'E', 'TD'))
+    if not v and b.get('ai'):
+        return norm_putusan(b.get('teks_ai'), ('I', 'E', 'TD')), b.get('alasan_teks_ai') or ''
+    return v, b.get('alasan_teks_penuh') or ''
+
+
 def cap_ai(p):
     """Kalimat peringatan bila ada keputusan penyaringan yang dibuat AI dan belum diperiksa orang."""
     b = p.saringan(False)
@@ -268,9 +407,11 @@ def tulis_saringan(p, baris):
     cadangkan(p.p('saringan.xlsx'))
     petunjuk = [['usulan_ai', 'Usulan Claude: I, E, atau R. Tidak dihitung sebagai keputusan.'],
                 ['dasar_ai', 'Kutipan persis dari judul atau abstrak yang mendasari usulan.'],
+                ['kode_ai', 'Kode kriteria keluar menurut usulan Claude.'],
                 ['penyaring_1, penyaring_2', 'Keputusan dua orang, diisi terpisah: I (masuk), E (keluar), R (ragu).'],
                 ['keputusan_akhir', 'Wajib diisi bila kedua penyaring berbeda atau ragu.'],
                 ['alasan', 'Alasan keluar pada tahap judul dan abstrak. Pakai kode yang sama, misalnya E1.'],
+                ['teks_ai, alasan_teks_ai, dasar_teks_ai', 'Penilaian Claude atas teks penuh beserta kutipannya. Hanya dipakai pada mode ai.'],
                 ['teks_penuh', 'I (masuk), E (keluar), atau TD (teks tidak diperoleh).'],
                 ['alasan_teks_penuh', 'Wajib untuk setiap E pada tahap teks penuh.']]
     xlsx_mini.tulis(p.p('saringan.xlsx'), [
@@ -315,7 +456,7 @@ def usulan(p, a):
         elif v != 'R' and (len(kunci(d)) < 8 or kunci(d) not in kunci(b['judul'] + ' ' + b['abstrak'])):
             tolak.append((u['id'], 'dasar bukan kutipan dari judul atau abstrak'))
         else:
-            b['usulan_ai'], b['dasar_ai'], n = v, d, n + 1
+            b['usulan_ai'], b['dasar_ai'], b['kode_ai'], n = v, d, (u.get('kode') or '') if v == 'E' else '', n + 1
     tulis_saringan(p, baris)
     p.simpan('usulan', f'{n} diterima, {len(tolak)} ditolak')
     print(f'{n} usulan dimasukkan, {len(tolak)} ditolak, '
@@ -538,8 +679,8 @@ def peta(p, a):
         k: impor.label_referensi(x) for k, x in label.items()}
     tulis_csv(out('referensi.csv'), ['kunci', 'referensi', 'dikutip_oleh'],
               [[k, jdl.get(k, k), v] for k, v in rj.most_common(50)])
-    sambung.tulis_bibliometrix(out('korpus_bibliometrix.csv'), rek, [[jdl.get(k, k) for k in sorted(s)] for s in ref])
-    tulis_teks(out('analisis.R'), sambung.R_SKRIP)
+    tulis_csv(out('sitasi_internal.csv'), ['dari', 'ke'],
+              [[r['id'], x['id']] for r, s in zip(rek, ref) for x, m in zip(rek, milik) if m and m in s and x is not r])
 
     # kata kunci
     medan = 'kata_kunci' if sum(1 for r in rek if r['kata_kunci']) >= .5 * n else 'kata_indeks'
@@ -547,6 +688,11 @@ def peta(p, a):
         ingat.append('Kata kunci penulis kurang dari separuh korpus, jadi dipakai kata kunci buatan basis data.')
     kata, satu = kata_dokumen(rek, medan, baca_tesaurus(a.tesaurus))
     tulis_teks(out('kata_dokumen.json'), json.dumps({r['id']: d for r, d in zip(rek, kata)}, ensure_ascii=False))
+    sambung.tulis_bibliometrix(out('korpus_bibliometrix.csv'), rek, [[jdl.get(k, k) for k in sorted(s)] for s in ref], kata)
+    tulis_teks(out('analisis.R'), sambung.r_skrip(bhs))
+    asli = {x.replace(';', ',').upper(): x for x in [r[k] for r in rek for k in ('sumber', 'judul')] + list(jdl.values())
+            + [i for r in rek for i in impor.institusi(r['afiliasi'])] if x}
+    tulis_csv(out('nama_asli.csv'), ['kunci', 'asli'], asli.items())
     fk = Counter(k for d in kata for k in d)
     mink = a.min_kata or next(m for m in range(2, 10 ** 6) if sum(1 for v in fk.values() if v >= m) <= 60)
     pil = sorted((k for k, v in fk.items() if v >= mink), key=lambda k: (-fk[k], k))
@@ -597,6 +743,13 @@ def peta(p, a):
               [[c, nm.get(c, ''), len(s), sorted(int(r['tahun'] or 0) for r in rek if r['id'] in s)[len(s) // 2],
                 '; '.join(ciri.get(c, [])), '; '.join(rek[i]['id'] for i in [j for j in urut if lab[j] == c][:5])]
                for c, s in anggota.items()])
+    os.makedirs(out('grafik'), exist_ok=True)
+    for f in os.listdir(out('grafik')):
+        os.remove(out('grafik', f))
+    for k, v in grafik.semua(rek, kata, [[jdl.get(x, x) for x in s] for s in ref],
+                             [(r['id'], x['id']) for r, s in zip(rek, ref) for x, m in zip(rek, milik) if m and m in s and x is not r],
+                             [impor.institusi(r['afiliasi']) for r in rek], bhs, datetime.date.today().year).items():
+        tulis_teks(out('grafik', k + '.svg'), v)
     if any(lab):
         tulis_teks(out('gambar-6-klaster-tahun.svg'), waktu_svg(rek, lab, nm, ciri, tahun, bhs))
     vos(out, rek, lab, sama, nc, pil, lk, kb, fk)
@@ -610,6 +763,10 @@ def peta(p, a):
         'min_kata': mink, 'kata_dipakai': len(pil), 'ingat': ingat, 'bahasa': bhs,
         'tesaurus': os.path.basename(a.tesaurus or ''), 'ids': sorted(r['id'] for r in rek)}
     p.data.pop('pilih', None)
+    if os.path.isdir(out('hasil')):              # gambar R dari peta lama tidak boleh ikut masuk naskah
+        shutil.rmtree(out('hasil'))
+        print('Grafik R dari peta sebelumnya dihapus. Jalankan grafik lagi.')
+    p.data.pop('grafik_r', None)
     p.simpan('peta', f'{n} dokumen, {max(lab)} klaster, resolusi {a.resolusi}')
     print(f'{n} dokumen ({ket}); {len(sb)} sumber, {len(pn)} penulis, {len(rj)} referensi unik')
     print(f'Klaster dokumen: {max(lab)}, modularitas {q:.2f}, kestabilan {stabil:.2f}, tanpa klaster {lab.count(0)}')
@@ -748,13 +905,14 @@ def matriks(p, a):
         if os.path.exists(p.p('peta', 'dokumen.csv')) else {}
     s = {b['id']: b for b in p.saringan()}
     pil = terpilih(p) or {i for i, b in s.items() if putusan(b) == 'I'}
-    masuk = {i for i in pil if s.get(i, {}).get('teks_penuh', '').upper() == 'I'}
+    masuk = {i for i in pil if putusan_teks(s.get(i, {}))[0] == 'I'}
     ket = 'lolos teks penuh'
     if not masuk:
         masuk, ket = pil, 'terpilih, teks penuh belum dinilai'
     f = p.p('ekstraksi.xlsx')
     lama = xlsx_mini.baca(f) if os.path.exists(f) else []
     tambah = [x.strip() for x in (a.kolom or '').split(',') if x.strip()]
+    tambah += [x['kode'] for x in p.data.get('rancangan', {}).get('mutu', []) if x['kode'] not in tambah and (tambah or lama)]
     if not tambah and not lama:
         raise Galat('Sebutkan kolom ekstraksi sesuai pertanyaan penelitian, misalnya --kolom "dataset,metode,metrik"')
     kep = list(lama[0]) if lama else MATRIKS + []
@@ -805,19 +963,20 @@ def hitung_prisma(p):
         masalah.append('Peta tidak dibuat dari dokumen yang lolos penyaringan terakhir. Jalankan peta lagi.')
         if not petaid <= masuk:
             pil = masuk
-    tp = {i: norm_putusan(s[i].get('teks_penuh'), ('I', 'E', 'TD')) for i in pil if i in s}
+    tp = {i: putusan_teks(s[i])[0] for i in pil if i in s}
     c = Counter(tp.values())
     if c['']:
         masalah.append(f'{c[""]} dokumen belum dinilai teks penuhnya.')
     luar = [i for i, b in s.items() if b.get('teks_penuh') and i not in pil]
     if luar:
         masalah.append(f'{len(luar)} dokumen punya isian teks_penuh padahal tidak terpilih: ' + ', '.join(luar[:8]))
-    al = lambda k, ids: Counter(s[i].get(k) or 'Tanpa alasan' for i in ids).most_common()
     e2 = [i for i, v in tp.items() if v == 'E']
-    if any(not s[i].get('alasan_teks_penuh') for i in e2):
+    if any(not putusan_teks(s[i])[1] for i in e2):
         masalah.append('Ada dokumen yang keluar pada tahap teks penuh tanpa alasan.')
     e1 = [i for i, b in s.items() if putusan(b) == 'E']
-    a1 = [x for x in al('alasan', e1) if x[0] != 'Tanpa alasan']
+    a1 = Counter(s[i].get('alasan') or pakai_ai(s[i]) and s[i].get('kode_ai') or 'Tanpa alasan' for i in e1).most_common()
+    kk = {k['kode']: f"{k['kode']}: {k['keluar']}" for k in d.get('rancangan', {}).get('kriteria', [])}
+    a1 = [(kk.get(x, x), j) for x, j in a1 if x != 'Tanpa alasan']
     putus = not (h['belum'] or h['konflik'])
     lengkap = putus and not c['']
     bila = lambda v: v if putus else None
@@ -825,7 +984,7 @@ def hitung_prisma(p):
             'disaring': h['n'], 'buang_judul': bila(h['E']), 'alasan_judul': a1, 'dipetakan': bila(len(masuk)),
             'tak_sampel': bila(len(masuk - pil)), 'dicari': bila(len(pil)), 'tak_dapat': c['TD'] if lengkap else None,
             'dinilai': len(pil) - c['TD'] if lengkap else None, 'buang_penuh': len(e2) if lengkap else None,
-            'alasan_penuh': al('alasan_teks_penuh', e2), 'masuk': c['I'] if lengkap else None,
+            'alasan_penuh': [(kk.get(x, x), j) for x, j in Counter(putusan_teks(s[i])[1] or 'Tanpa alasan' for i in e2).most_common()], 'masuk': c['I'] if lengkap else None,
             'draf': bool(masalah), 'masalah': masalah,
             'cap': bool(cap_ai(p))}
 
@@ -839,6 +998,157 @@ def prisma(p, a):
     for x in h['masalah']:
         print('  BELUM:', x)
     print(json.dumps({k: v for k, v in h.items() if k not in ('masalah', 'draf', 'cap')}, ensure_ascii=False))
+
+
+# ---------- grafik R, lensa, uji buta, gambar alur ----------
+def grafik_r(p, a):
+    f = p.p('peta', 'analisis.R')
+    if not os.path.exists(f):
+        raise Galat('Peta belum ada. Jalankan perintah peta lebih dulu.')
+    n = len(os.listdir(p.p('peta', 'grafik')))
+    rs = a.rscript or shutil.which('Rscript')
+    if not rs:
+        print(f'R tidak ada di sini. {n} grafik versi Python tersedia di {p.p("peta", "grafik")} dan dipakai di naskah.')
+        print(f'Untuk 30 lebih grafik bibliometrix, jalankan di komputer yang punya R: Rscript {f}')
+        return
+    print('Menjalankan bibliometrix di R. Pemasangan paket pertama kali bisa beberapa menit.')
+    h = subprocess.run([rs, f], capture_output=True, text=True)
+    c = p.p('peta', 'hasil', 'catatan.txt')
+    if h.returncode or not os.path.exists(c):
+        raise Galat('Skrip R berhenti: ' + h.stderr.strip()[-600:])
+    b = open(c, encoding='utf-8').read().splitlines()
+    p.data['grafik_r'] = {'bibliometrix': b[0].split()[-1], 'r': b[1]}
+    j = baca_csv(p.p('peta', 'hasil', 'daftar-gambar.csv'))
+    gl = p.p('peta', 'hasil', 'galeri.html')      # gambarnya ditanam, supaya galeri tetap utuh bila dikirim sendirian
+    tulis_teks(gl, re.sub(r'src="([\w-]+\.png)"', lambda m: 'src="data:image/png;base64,' + base64.b64encode(
+        open(p.p('peta', 'hasil', m[1]), 'rb').read()).decode() + '"', open(gl, encoding='utf-8').read()))
+    p.simpan('grafik', f'{len(j)} gambar dari {b[0]}')
+    print(f'{len(j)} gambar di {p.p("peta", "hasil")}. Buka galeri.html untuk melihat semuanya.')
+    for x in b:
+        if ' GAGAL' in x:
+            print('  TIDAK DIBUAT', x)
+
+
+def cari_gambar(p, nm):
+    """Versi R didahulukan, lalu versi Python."""
+    for g in (f'peta/hasil/{nm}.png', f'peta/grafik/{nm}.svg', f'{nm}.svg', f'peta/{nm}.svg'):
+        if os.path.exists(p.p(g)):
+            return g
+    return None
+
+
+def lensa(p, a):
+    """Menghitung tema lewat pola kata, sebelum dan sesudah penyaringan, beserta irisannya."""
+    d = p.data.get('rancangan', {}).get('lensa', [])
+    if len(d) < 2:
+        raise Galat('Tambahkan paling sedikit dua lensa di rancangan.json: {"kode", "nama", "pola"}, lalu jalankan rancang.')
+    ids, bhs = set(p.data.get('peta', {}).get('ids', [])), p.data.get('peta', {}).get('bahasa', 'id')
+    if not ids:
+        raise Galat('Peta belum ada. Jalankan perintah peta lebih dulu.')
+    kd, kor = [x['kode'] for x in d], p.korpus()
+    cocok = {r['id']: tuple(x['kode'] for x in d if re.search(x['pola'], ' '.join(
+        r[k] for k in ('judul', 'abstrak', 'kata_kunci')), re.I)) for r in kor}
+    n = len(ids)
+    awal, akhir = Counter(k for v in cocok.values() for k in v), Counter(k for i in ids for k in cocok[i])
+    h = {'n': n, 'n_awal': len(kor), 'tema': [{'kode': x['kode'], 'nama': x['nama'], 'awal': awal[x['kode']], 'n': akhir[x['kode']],
+                                              'ids': sorted(i for i in ids if x['kode'] in cocok[i])} for x in d], 'irisan': []}
+    for i, x in enumerate(kd):
+        for y in kd[i + 1:]:
+            m = sorted(z for z in ids if x in cocok[z] and y in cocok[z])
+            h['irisan'].append({'a': x, 'b': y, 'awal': sum(x in v and y in v for v in cocok.values()), 'n': len(m),
+                                'harapan': round(akhir[x] * akhir[y] / n, 1), 'ids': m})
+    eks = Counter(cocok[i] for i in ids if cocok[i])
+    h['tanpa'] = sum(1 for i in ids if not cocok[i])
+    tulis_teks(p.p('lensa.json'), json.dumps(h, ensure_ascii=False, indent=1))
+    tulis_csv(p.p('lensa.csv'), ['id'] + kd, [[i] + [int(k in cocok[i]) for k in kd] for i in sorted(ids)])
+    if eks:
+        tulis_teks(p.p('lensa.svg'), grafik.irisan(eks, 'Irisan lensa tema (dokumen)' if bhs == 'id' else 'Theme intersections (documents)',
+                                                   [(x['kode'], x['nama'], akhir[x['kode']]) for x in d]))
+    p.simpan('lensa', ', '.join(f'{x["kode"]} {x["n"]}' for x in h['tema']))
+    for x in h['tema']:
+        print(f'{x["kode"]} {x["nama"]}: {x["awal"]} sebelum penyaringan, {x["n"]} di korpus ({100 * x["n"] / n:.1f}%)')
+    for x in sorted(h['irisan'], key=lambda x: x['n'] - x['harapan']):
+        print(f'{x["a"]} dan {x["b"]}: {x["n"]} (perkiraan bila acak {x["harapan"]}) {", ".join(x["ids"][:8])}')
+    print(f'{h["tanpa"]} dokumen tidak masuk lensa mana pun. Pencocokan kata hanya menandai penyebutan, bukan kedalaman bahasan.')
+
+
+def uji_buta(p, a):
+    """Sampel acak tanpa usulan AI, untuk disaring orang. Setelah terisi, dibandingkan dengan keputusan yang dipakai."""
+    f, s = p.p('uji-buta.xlsx'), {b['id']: b for b in p.saringan()}
+    if not os.path.exists(f):
+        n = min(len(s), max(20, math.ceil(len(s) * a.persen / 100)))
+        k = {r['id']: r for r in p.korpus()}
+        ids = random.Random(len(s)).sample(sorted(i for i in s if i in k), n)
+        xlsx_mini.tulis(f, [('Uji buta', ['id', 'judul', 'abstrak', 'keputusan', 'kode'],
+                             [[i, k[i]['judul'], k[i]['abstrak'], '', ''] for i in ids], {'judul': 50, 'abstrak': 90}, {'keputusan': ['I', 'E']})])
+        p.simpan('uji-buta', f'{n} rekaman')
+        print(f'{f}: {n} rekaman acak tanpa usulan AI. Orang mengisi kolom keputusan (I atau E), lalu jalankan uji-buta lagi.')
+        return
+    b = [(norm_putusan(x['keputusan'], 'IE'), putusan(s[x['id']]), x['id']) for x in xlsx_mini.baca(f) if x['id'] in s]
+    isi = [x for x in b if x[0] and x[1]]
+    if len(isi) < len(b):
+        print(f'{len(b) - len(isi)} dari {len(b)} rekaman belum diisi.')
+    if not isi:
+        return
+    kp = jaringan.kappa([x[0] for x in isi], [x[1] for x in isi])
+    p.data['buta'] = {'n': len(isi), 'sama': sum(x[0] == x[1] for x in isi), 'kappa': None if kp is None else round(kp, 2),
+                      'luput': sum(x[0] == 'I' and x[1] == 'E' for x in isi)}
+    p.simpan('uji-buta', json.dumps(p.data['buta']))
+    print(f'Uji buta: {p.data["buta"]["sama"]} dari {len(isi)} sama, kappa Cohen {p.data["buta"]["kappa"]}')
+    for x in isi:
+        if x[0] != x[1]:
+            print(f'  BEDA {x[2]}: orang {x[0]}, sekarang {x[1]}. Bicarakan, lalu isi keputusan_akhir di saringan.xlsx.')
+
+
+def alur(p):
+    """Gambar alur penelitian: dari PICOC sampai celah, dengan jumlah yang sebenarnya."""
+    m, x, r = p.data.get('peta'), hitung_prisma(p), p.data.get('rancangan', {})
+    en = p.data.get('bahasa_naskah') == 'en'
+    L = lambda i, e: e if en else i
+    kd = ', '.join(q['kode'] for q in r.get('pertanyaan', []))
+    v = nilai_naskah(p)
+    g = p.data.get('gold')
+    t = [(L('Rancangan', 'Design'), [[L('Pertanyaan dan PICOC', 'Questions and PICOC'), kd or '-'],
+                                     [L('Kueri', 'Query'), 'Population, Intervention, Context'],
+                                     [L('Kriteria', 'Criteria'), f'{len(r.get("kriteria", []))} {L("pasang inklusi dan eksklusi", "inclusion and exclusion pairs")}']]),
+         (L('Identifikasi', 'Identification'), [[f'{x["total"]} {L("rekaman", "records")}', ', '.join(a for a, _ in x['sumber'])],
+                                                [L('Dikeluarkan', 'Removed'), f'{x["duplikat"]} {L("duplikat", "duplicates")}, {sum(j for _, j in x["sebelum"])} {L("di luar batas awal", "outside limits")}']]
+          + ([[L('Uji recall', 'Recall check'), f'{g[0]}/{g[1]} {L("artikel acuan", "gold papers")}']] if g else [])),
+         (L('Penyaringan', 'Screening'), [[L('Judul dan abstrak', 'Titles and abstracts'), f'{x["disaring"]} {L("rekaman", "records")}'],
+                                          [L('Dikeluarkan', 'Excluded'), f'{x["buang_judul"] if x["buang_judul"] is not None else "…"} {L("rekaman", "records")}']]),
+         (L('Analisis', 'Analysis'), [[L('Bibliometrik', 'Bibliometrics'), f'{m["n"]} {L("dokumen", "documents")}, {m["klaster"]} {L("klaster", "clusters")}']]
+          + ([[L('Lensa tema', 'Theme lenses'), ', '.join(z['kode'] for z in r['lensa'])]] if r.get('lensa') else [])
+          + [[L('Telaah isi', 'Content review'), f'{v["n_ekstraksi"] or "…"} {L("studi", "studies")}' + (f', {v["n_teks"]} {L("teks penuh", "full texts")}' if v.get('n_teks') else '')]]),
+         (L('Sintesis', 'Synthesis'), [[L('Celah riset dan agenda', 'Research gaps and agenda')]])]
+    tulis_teks(p.p('alur.svg'), grafik.alur(t, L('Alur penelitian', 'Research workflow')))
+
+
+def gambar_telaah(p):
+    """Gambar dari matriks ekstraksi: sebaran nilai mutu, dan rentang untuk kolom yang isinya angka 0-1 atau persen."""
+    f = p.p('ekstraksi.xlsx')
+    if not os.path.exists(f):
+        return
+    eks, en = xlsx_mini.baca(f), p.data.get('bahasa_naskah') == 'en'
+    mt, q = nilai_mutu(p, eks), p.data.get('rancangan', {}).get('mutu', [])
+    if mt:
+        d = [(x['kode'], x['teks'], *(sum(v[i] == z for _, v, _ in mt) for z in (1, .5, 0))) for i, x in enumerate(q)]
+        tulis_teks(p.p('mutu.svg'), grafik.mutu(d, 'Quality of the included studies' if en else 'Mutu studi yang ditelaah',
+                                                ('Yes', 'Partly', 'No') if en else ('Ya', 'Sebagian', 'Tidak')))
+    kor = {r['id']: r for r in p.korpus()}
+    for k in [k for k in (eks[0] if eks else []) if k not in MATRIKS and '(kutipan' not in k and k not in {x['kode'] for x in q}]:
+        d = []
+        for b in eks:
+            m = re.fullmatch(r'[<>≥≤ ]*(\d+(?:[.,]\d+)?)\s*(%?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?)\s*(%?))?', str(b.get(k) or '').strip())
+            if m:
+                v = [float(x.replace(',', '.')) for x in (m[1], m[3] or m[1])]
+                v = v if '%' in (m[2], m[4]) else [100 * x for x in v]
+                if max(v) <= 100:
+                    d.append((f"{naskah.sebut(kor[b['id']], '&')} ({b['tahun']})", round(min(v), 1), round(max(v), 1)))
+        if len(d) >= 5 and len(d) >= .5 * len(eks):
+            nm = k.replace('_', ' ')
+            tulis_teks(p.p('rentang-' + re.sub(r'\W+', '-', k.lower()) + '.svg'),
+                       grafik.rentang(d, f'{nm.capitalize()}, {len(d)} ' + ('studies' if en else 'studi'),
+                                      'lowest to highest value reported' if en else 'nilai terendah sampai tertinggi yang dilaporkan'))
 
 
 # ---------- laporan ----------
@@ -865,7 +1175,7 @@ def laporan(p, a):
     h.append('<h2>Pencarian dan seleksi</h2>')
     if ls:
         h.append(tabel(['Tanggal', 'Basis data', 'Kueri', 'Tahun', 'Jumlah'],
-                       [[x['tanggal'], x['basis'], x['kueri'], f'{x["dari"]}-{x["sampai"]}', x['jumlah']]
+                       [[x['tanggal'], x['basis'] + ('' if x['berkas'] in str(p.data['sumber']) else ' (belum digabung)'), x['kueri'], f'{x["dari"]}-{x["sampai"]}', x['jumlah']]
                         for x in p.data['pencarian']]))
     h.append(tabel(['Berkas', 'Basis data', 'Rekaman'], [[f, b, j] for b, j, f in p.data['sumber']]))
     if p.data.get('gold'):
@@ -881,14 +1191,17 @@ def laporan(p, a):
         ['Dokumen', m['n']], ['Rentang tahun', '-'.join(map(str, m['tahun']))], ['Sumber', m['sumber']],
         ['Penulis', m['penulis']], ['Referensi unik', m['referensi_unik']],
         ['Dokumen dengan penulis lintas negara', lint]]))
-    h += [o('gambar-1-tahun.svg'), o('gambar-2-sumber.svg'), o('gambar-3-negara.svg')]
+    G2 = lambda *n: [g(p.p('peta', 'grafik', x + '.svg')) for x in n]
+    h += G2('produksi-tahunan', 'sitasi-tahunan', 'sumber-teratas', 'bradford', 'penulis-teratas', 'lotka', 'institusi-teratas',
+            'negara-scp-mcp', 'negara-waktu', 'tiga-bidang')
     top = sorted(dok, key=lambda x: -int(x['sitasi'] or 0))[:10]
     h.append('<h3>Dokumen paling banyak dikutip</h3>' + tabel(
         ['Dokumen', 'Tahun', 'Sitasi', 'Sitasi ternormalisasi', 'Dikutip dalam korpus'],
         [[x['judul'], x['tahun'], x['sitasi'], x['sitasi_ternormalisasi'], x['dikutip_dalam_korpus']] for x in top]))
-    h += ['<h2>Tema kata kunci</h2>', o('gambar-4-kata-kunci.svg'), o('gambar-5-tematik.svg'),
+    h += G2('dokumen-tersitasi-lokal', 'rujukan-teratas', 'ko-sitasi', 'kolaborasi-penulis', 'kolaborasi-negara')
+    h += ['<h2>Tema kata kunci</h2>'] + G2('kata-teratas', 'pertumbuhan-kata', 'tren-topik', 'jaringan-kata') + [o('gambar-4-kata-kunci.svg'), o('gambar-5-tematik.svg'),
           '<p class="k">Letak pada peta tematik memakai peringkat, bukan nilai mutlak. Nilainya ada di tema.csv.</p>',
-          '<h2>Klaster dokumen</h2>', o('gambar-6-klaster-tahun.svg')]
+          g(p.p('lensa.svg')), '<h2>Klaster dokumen</h2>', o('gambar-6-klaster-tahun.svg')]
     jd = {x['id']: x['judul'] for x in dok}
     for x in kl:
         h.append(f'<h3>{x["klaster"]}. {escape(x["nama"] or "Belum dinamai")}</h3><p>{x["dokumen"]} dokumen, tahun median '
@@ -936,16 +1249,18 @@ def status(p, a):
     peta_baru = p.data.get('peta') and h and set(p.data['peta']['ids']) == {
         b['id'] for b in h['baris'] if putusan(b) == 'I'}
     langkah = [
-        ('Protokol', ada('protokol.md'), 'salin references/protokol.md, isi, minta persetujuan'),
+        ('Rancangan dan protokol', ada('protokol.md'), 'isi rancangan.json (contoh di references/protokol.md), jalankan rancang, minta persetujuan'),
         ('Pencarian dan gabung', ada('korpus.csv'), 'cari, lalu gabung'),
         ('Uji recall', bool(p.data.get('gold')), 'gold gold.txt'),
         ('Lembar penyaringan', bool(h) and h['n'] == p.data.get('korpus'), 'saring'),
         ('Usulan AI', bool(h) and usul == h['n'], f'usulan ({usul} dari {h["n"] if h else 0} sudah)'),
         ('Keputusan penyaringan', bool(h) and not h['belum'] and not h['konflik'], 'orang mengisi saringan.xlsx, atau mode ai'),
         ('Peta', bool(peta_baru), 'peta'),
+        ('Grafik', bool(p.data.get('grafik_r')) or bool(peta_baru) and not shutil.which('Rscript'), 'grafik'),
+        ('Lensa tema', ada('lensa.json') or not p.data.get('rancangan', {}).get('lensa'), 'lensa'),
         ('Nama klaster', bool(kl) and all(x['nama'] for x in kl), 'nama'),
-        ('Artikel terpilih', bool(p.data.get('pilih')), 'pilih'),
-        ('Ekstraksi', bool(eks) and terisi == len(eks), f'teks, matriks, isi ({terisi} dari {len(eks)} studi terisi)'),
+        ('Artikel terpilih', bool(p.data.get('pilih') or eks), 'pilih'),
+        ('Ekstraksi', bool(eks) and terisi == len(eks), f'teks, nilai-teks, matriks, isi ({terisi} dari {len(eks)} studi terisi)'),
         ('Celah riset', ada('celah.json'), 'celah'),
         ('Draf', ada('draf.md'), 'draf'),
         ('Naskah', ada('naskah.md') and '[TULIS' not in open(p.p('naskah.md'), encoding='utf-8').read(),
@@ -962,13 +1277,25 @@ def teks(p, a):
     pil = terpilih(p)
     if not pil:
         raise Galat('Belum ada artikel terpilih. Jalankan peta dan pilih lebih dulu.')
-    baris, unduh = [], Counter()
-    for r in p.korpus():
-        if r['id'] not in pil:
-            continue
+    baris, unduh, rek = [], Counter(), [r for r in p.korpus() if r['id'] in pil]
+    txt = lambda i: p.p('teks', i + '.txt')
+    if a.unduh:
+        cari_t = [r for r in rek if r['doi'] and not os.path.exists(txt(r['id']))]
+        try:
+            h = impor.teks_pmc([r['doi'] for r in cari_t]) if cari_t else {}
+        except impor.LayananGagal as e:
+            h = {}
+            print('PERHATIAN: PubMed Central tidak bisa diperiksa:', e)
+        for r in cari_t:
+            if len(h.get(r['doi'], '')) > 5000:
+                os.makedirs(p.p('teks'), exist_ok=True)
+                tulis_teks(txt(r['id']), h[r['doi']])
+    for r in rek:
         f, st = p.p('teks', r['id'] + '.pdf'), ''
-        if os.path.exists(f):
-            st = 'sudah ada'
+        if os.path.exists(txt(r['id'])):
+            st = 'teks siap dibaca'
+        elif os.path.exists(f):
+            st = 'PDF ada'
         elif not r['pdf'].startswith('https://') and not r['pdf'].startswith('http://'):
             st = 'cari lewat perpustakaan'
         elif a.unduh:
@@ -979,7 +1306,7 @@ def teks(p, a):
                 os.makedirs(p.p('teks'), exist_ok=True)
                 with open(f, 'wb') as w:
                     w.write(b)
-                st = 'terunduh'
+                st = 'PDF terunduh'
             except (OSError, ValueError) as e:
                 st = f'gagal: {str(e)[:60]}'
         else:
@@ -989,6 +1316,40 @@ def teks(p, a):
     tulis_csv(p.p('teks-penuh.csv'), ['id', 'status', 'judul', 'tautan', 'pdf_terbuka'], baris)
     p.simpan('teks', '; '.join(f'{k} {v}' for k, v in unduh.items()))
     print(f'{p.p("teks-penuh.csv")}: ' + ', '.join(f'{k} {v}' for k, v in unduh.most_common()))
+    if unduh['PDF ada'] + unduh['PDF terunduh']:
+        print('PDF perlu diubah menjadi teks/<id>.txt (misalnya dengan pdftotext -layout) supaya kutipannya bisa diperiksa.')
+
+
+def nilai_teks(p, a):
+    """Penilaian kelayakan teks penuh oleh Claude: CSV id,putusan,kode,dasar. Tanpa teks berarti TD."""
+    baris, pil, tolak, n = p.saringan(), terpilih(p), [], Counter()
+    peta = {b['id']: b for b in baris}
+    ada = lambda i: os.path.exists(p.p('teks', i + '.txt'))
+    kode = {k['kode'] for k in p.data.get('rancangan', {}).get('kriteria', [])}
+    for i in pil:
+        if i in peta and not ada(i):
+            peta[i].update(teks_ai='TD', alasan_teks_ai='', dasar_teks_ai='')
+            n['TD'] += 1
+    for u in baca_csv(a.berkas):
+        i, v, d, k = u.get('id', ''), norm_putusan(u.get('putusan'), ('I', 'E')), (u.get('dasar') or '').strip(), (u.get('kode') or '').strip()
+        if i not in pil or i not in peta:
+            tolak.append((i, 'bukan artikel terpilih'))
+        elif not ada(i):
+            tolak.append((i, f'teks/{i}.txt belum ada'))
+        elif not v or v == 'E' and (k not in kode if kode else not k):
+            tolak.append((i, 'putusan harus I, atau E dengan kode kriteria'))
+        elif len(kunci(d)) < 8 or kunci(d) not in kunci(impor.baca_teks(p.p('teks', i + '.txt'))):
+            tolak.append((i, 'dasar bukan kutipan dari teks penuh'))
+        else:
+            peta[i].update(teks_ai=v, alasan_teks_ai=k if v == 'E' else '', dasar_teks_ai=d)
+            n[v] += 1
+    tulis_saringan(p, baris)
+    p.simpan('nilai-teks', f'I {n["I"]}, E {n["E"]}, TD {n["TD"]}, ditolak {len(tolak)}')
+    belum = [i for i in pil if ada(i) and not peta.get(i, {}).get('teks_ai')]
+    print(f'Penilaian AI: masuk {n["I"]}, keluar {n["E"]}, teks tidak diperoleh {n["TD"]}, belum dinilai {len(belum)}')
+    print('Berlaku hanya pada mode ai. Kolom teks_penuh diisi orang.')
+    for i, x in tolak[:30]:
+        print(f'  DITOLAK {i}: {x}')
 
 
 def isi(p, a):
@@ -1005,12 +1366,16 @@ def isi(p, a):
         i, k, v, q, s = (str(u.get(x) or '').strip() for x in ('id', 'kolom', 'nilai', 'kutipan', 'asal'))
         s = s.lower() or 'abstrak'
         b = peta_b.get(i)
-        lapor = kunci(v) == kunci('tidak dilaporkan')
+        qa = k in {x['kode'] for x in p.data.get('rancangan', {}).get('mutu', [])}
+        lapor = kunci(v) == kunci('tidak dilaporkan') or qa and v == '0'
         if not b:
             tolak.append((i, 'id tidak ada di ekstraksi.xlsx'))
             continue
         if k not in kep or k in MATRIKS or k.endswith('(kutipan, hlm.)') or k == 'diisi_dari':
             tolak.append((i, f'kolom "{k}" tidak ada'))
+            continue
+        if qa and v.replace(',', '.') not in ('0', '0.5', '1'):
+            tolak.append((i, f'{k}: nilai mutu harus 0, 0.5, atau 1'))
             continue
         if s == 'abstrak':
             sumber = kor[i]['judul'] + ' ' + kor[i]['abstrak']
@@ -1168,6 +1533,44 @@ def nilai_naskah(p):
     eks = xlsx_mini.baca(p.p('ekstraksi.xlsx')) if os.path.exists(p.p('ekstraksi.xlsx')) else []
     kol = [k for k in (eks[0] if eks else []) if k not in MATRIKS and '(kutipan' not in k and k != 'diisi_dari']
     v['n_ekstraksi'] = sum(1 for b in eks if any(b.get(k) for k in kol)) or None
+    v['n_teks'] = sum('AI, teks' in (b.get('diisi_dari') or '') for b in eks) or None
+    v['n_abstrak'] = v['n_ekstraksi'] - (v['n_teks'] or 0) if v['n_ekstraksi'] else None
+    dk = baca_csv(p.p('peta', 'dokumen.csv'))
+    v.update({f'tahun.{t}': j for t, j in Counter(x['tahun'] for x in dk).items()})
+    for i, (nm, j) in enumerate(((x['sumber'], x['dokumen']) for x in baca_csv(p.p('peta', 'sumber.csv'))[:5]), 1):
+        v.update({f'sumber{i}.nama': nm, f'sumber{i}.n': j})
+    v.update({f'lokal.{x["id"]}': x['dikutip_dalam_korpus'] for x in dk})
+    if os.path.exists(p.p('celah.json')):
+        cj, sl = baca_json(p.p('celah.json')), lambda s: re.sub(r'\W+', '_', s.strip().lower()).strip('_')
+        v['tren.batas'] = cj.get('batas_tahun')
+        for x in cj.get('naik', []) + cj.get('turun', []):
+            v.update({f'tren.{sl(x["kata"])}.awal': x['awal'], f'tren.{sl(x["kata"])}.akhir': x['akhir']})
+        for x in cj.get('silang', []):
+            v.update({f'silang.{sl(b)}.{sl(c)}': j for b, brs in zip(x['baris'], x['sel']) for c, j in zip(x['lajur'], brs)})
+    v['rasio_kueri'] = f'{100 * r["I"] / r["n"]:.0f}%' if r['n'] else None
+    v['tanggal_cari'] = max((x['tanggal'] for x in p.data.get('pencarian', [])), default=None)
+    bs = p.data.get('bola')
+    if bs:
+        v.update(bola_inti=bs['inti'], bola_terkait=bs['terkait'], bola_baru=bs['baru'])
+    bt = p.data.get('buta')
+    if bt:
+        v.update(buta_n=bt['n'], buta_sama=bt['sama'], buta_kappa=bt['kappa'], buta_luput=bt['luput'])
+    v['versi_bibliometrix'] = v['versi_r'] = None
+    if p.data.get('grafik_r'):
+        v['versi_bibliometrix'], v['versi_r'] = p.data['grafik_r']['bibliometrix'], p.data['grafik_r']['r'].split(' (')[0]
+    if os.path.exists(p.p('lensa.json')):
+        ln = baca_json(p.p('lensa.json'))
+        v['lensa.tanpa'] = ln['tanpa']
+        for x in ln['tema']:
+            v.update({f'lensa.{x["kode"]}.n': x['n'], f'lensa.{x["kode"]}.persen': f'{100 * x["n"] / ln["n"]:.1f}%'})
+        for x in ln['irisan']:
+            v.update({f'lensa.{x["a"]}x{x["b"]}.n': x['n'], f'lensa.{x["a"]}x{x["b"]}.persen': f'{100 * x["n"] / ln["n"]:.1f}%',
+                      f'lensa.{x["a"]}x{x["b"]}.harapan': x['harapan']})
+    mt = nilai_mutu(p, eks)
+    if mt:
+        t = [x for _, _, x in mt]
+        v.update(mutu_n=len(t), mutu_rata=f'{sum(t) / len(t):.1f}', mutu_maks=len(p.data['rancangan']['mutu']),
+                 mutu_rendah=sum(x < len(p.data['rancangan']['mutu']) / 2 for x in t), mutu_min=f'{min(t):g}', mutu_tinggi=f'{max(t):g}')
     sl = lambda s: re.sub(r'\W+', '_', s.strip().lower()).strip('_')
     for k in kol:                               # hitung.<kolom>.<nilai>, untuk kolom yang nilainya berulang
         f = Counter(sl(y) for b in eks for y in {z.strip().lower() for z in (b.get(k) or '').split(';')} if y)
@@ -1176,12 +1579,88 @@ def nilai_naskah(p):
     return v
 
 
+def nilai_mutu(p, eks):
+    """[(id, [nilai tiap butir], total)] untuk studi yang semua butir mutunya sudah dinilai"""
+    q = [x['kode'] for x in p.data.get('rancangan', {}).get('mutu', [])]
+    f = lambda s: float(str(s).replace(',', '.'))
+    return [(b['id'], [f(b[k]) for k in q], sum(f(b[k]) for k in q)) for b in eks if q and all(str(b.get(k) or '') != '' for k in q)]
+
+
 def tabel_naskah(p, nm, bhs, tanda):
     id_ = bhs == 'id'
+    rc = p.data.get('rancangan', {})
+    semua = {**rujukan_luar(p), **{r['id']: r for r in p.korpus()}}
+    dari_doi = {r['doi']: i for i, r in semua.items() if r['doi']}
+    eks = xlsx_mini.baca(p.p('ekstraksi.xlsx')) if os.path.exists(p.p('ekstraksi.xlsx')) else []
+    if nm == 'picoc':
+        N = dict(zip(ASPEK, ('Populasi', 'Intervensi', 'Pembanding', 'Luaran', 'Konteks') if id_ else (
+            'Population', 'Intervention', 'Comparison', 'Outcome', 'Context')))
+        k = ['Unsur', 'Batasan', 'Istilah dalam kueri'] if id_ else ['Element', 'Definition', 'Query terms']
+        return susun_tabel(k, [[N[x], rc['picoc'][x]['isi'], ', '.join(rc['picoc'][x].get('istilah', [])) if x in KUERI else (
+            'Tidak dipakai' if id_ else 'Not used')] for x in ASPEK] if rc else [], nm)
+    if nm == 'kriteria':
+        k = ['Aspek', 'Inklusi', 'Eksklusi', 'Kode'] if id_ else ['Aspect', 'Inclusion', 'Exclusion', 'Code']
+        return susun_tabel(k, [[x['aspek'], x['masuk'], x['keluar'], x['kode']] for x in rc.get('kriteria', [])], nm)
+    if nm == 'pertanyaan':
+        k = ['Kode', 'Pertanyaan', 'Analisis', 'Alat'] if id_ else ['Code', 'Question', 'Analysis', 'Tool']
+        return susun_tabel(k, [[x['kode'], x['teks'], x.get('analisis') or x.get('jenis', ''), x.get('alat', '')] for x in rc.get('pertanyaan', [])], nm)
+    if nm == 'kueri':
+        return susun_tabel(['Basis data', 'Kueri'] if id_ else ['Database', 'Query'], [[x, y] for x, y in p.data.get('kueri', {}).items()], nm)
+    if nm == 'tinjauan':
+        k = ['Tinjauan', 'Cakupan', 'Yang belum dijawab'] if id_ else ['Review', 'Scope', 'Not addressed']
+        return susun_tabel(k, [[f'[@{dari_doi[d]}]' if d in dari_doi else f'[TULIS: jalankan rujuk {d}]', x['cakupan'], x['celah']]
+                               for x in rc.get('tinjauan', []) for d in [impor.rapikan_doi(x['doi'])]], nm)
+    if nm == 'gold':
+        k = ['Artikel acuan', 'Tertangkap'] if id_ else ['Gold paper', 'Retrieved']
+        return susun_tabel(k, [[f'[@{dari_doi[d]}]' if d in dari_doi else x, ('Ya' if y else 'Tidak') if id_ else ('Yes' if y else 'No')]
+                               for x, y in p.data.get('gold_rinci', []) for d in [impor.rapikan_doi(x)]], nm)
+    if nm == 'mutu_butir':
+        return susun_tabel(['Kode', 'Butir penilaian'] if id_ else ['Code', 'Item'], [[x['kode'], x['teks']] for x in rc.get('mutu', [])], nm)
+    if nm == 'mutu':
+        q = [x['kode'] for x in rc.get('mutu', [])]
+        return susun_tabel([('Studi' if id_ else 'Study')] + q + ['Total'], [[f'[@{i}]'] + [f'{x:g}' for x in v] + [
+            f'{t:g}' + (' *' if t < len(q) / 2 else '')] for i, v, t in sorted(nilai_mutu(p, eks), key=lambda x: -x[2])], nm)
+    if nm == 'lensa':
+        if not os.path.exists(p.p('lensa.json')):
+            return susun_tabel([], [], nm)
+        h = baca_json(p.p('lensa.json'))
+        k = ['Lensa', f'Sebelum penyaringan (n = {h["n_awal"]})', f'Korpus (n = {h["n"]})', 'Bagian', 'Perkiraan bila acak'] if id_ else [
+            'Lens', f'Before screening (n = {h["n_awal"]})', f'Corpus (n = {h["n"]})', 'Share', 'Expected if independent']
+        return susun_tabel(k, [[f'{x["kode"]} {x["nama"]}', x['awal'], x['n'], f'{100 * x["n"] / h["n"]:.1f}%', '-'] for x in h['tema']] + [
+            [f'{x["a"]} × {x["b"]}', x['awal'], x['n'], f'{100 * x["n"] / h["n"]:.1f}%', x['harapan']] for x in h['irisan']], nm)
+    if nm == 'pengaturan':
+        m = p.data['peta']
+        k = ['Analisis', 'Satuan', 'Pengaturan'] if id_ else ['Analysis', 'Unit', 'Settings']
+        L = lambda i, e: i if id_ else e
+        b = [[L('Kopling bibliografis', 'Bibliographic coupling'), L('Dokumen', 'Documents'), L(f'Bobot kosinus; Louvain, resolusi {m["resolusi"]}; klaster minimal {m["min_klaster"]} dokumen',
+              f'Cosine weights; Louvain, resolution {m["resolusi"]}; minimum cluster size {m["min_klaster"]}')],
+             [L('Kemunculan bersama', 'Co-occurrence'), L('Kata kunci', 'Keywords'), L(f'Muncul di minimal {m["min_kata"]} dokumen; indeks ekuivalensi; tesaurus: {"ya" if m["tesaurus"] else "tidak"}',
+              f'At least {m["min_kata"]} documents; equivalence index; thesaurus: {"yes" if m["tesaurus"] else "no"}')]]
+        if p.data.get('grafik_r'):
+            b += [[L('Peta tematik dan evolusi tema', 'Thematic map and evolution'), L('Kata kunci', 'Keywords'), f'bibliometrix {p.data["grafik_r"]["bibliometrix"]}; Louvain; ' + L('250 kata teratas', 'top 250 terms')],
+                  [L('Ko-sitasi', 'Co-citation'), L('Rujukan', 'References'), L('Dikutip minimal 3 dokumen; 40 rujukan teratas; Louvain', 'Cited by at least 3 documents; top 40; Louvain')],
+                  [L('Deteksi lonjakan', 'Burst detection'), L('Kata kunci', 'Keywords'), L('Automaton dua keadaan Kleinberg, s = 2, gamma = 1, kemunculan minimal 3', 'Kleinberg two-state automaton, s = 2, gamma = 1, minimum 3 occurrences')]]
+        if rc.get('lensa'):
+            b.append([L('Lensa tema', 'Theme lenses'), L('Judul, abstrak, kata kunci', 'Title, abstract, keywords'), L('Pola kata di Lampiran', 'Regular expressions in the Appendix')])
+        return susun_tabel(k, b, nm)
+    if nm == 'pola_lensa':
+        return susun_tabel(['Lensa', 'Pola'] if id_ else ['Lens', 'Pattern'], [[f'{x["kode"]} {x["nama"]}', x['pola'].replace('|', ', ')] for x in rc.get('lensa', [])], nm)
+    if nm.startswith('sebaran_'):
+        sl = lambda s: re.sub(r'\W+', '_', s.strip().lower()).strip('_')
+        kol = next((x for x in (eks[0] if eks else []) if sl(x) == nm[8:]), None)
+        if not kol:
+            return None
+        g = defaultdict(list)
+        for b in eks:
+            for z in dict.fromkeys(z.strip() for z in (b.get(kol) or '').split(';') if z.strip()):
+                g[z[0].upper() + z[1:]].append(b['id'])
+        k = [kol[0].upper() + kol[1:].replace('_', ' '), 'Studi' if id_ else 'Studies', 'Rujukan' if id_ else 'References']
+        return susun_tabel(k, [[x, len(v), '[' + '; '.join('@' + i for i in v[:6]) + ']' + ((', dan lainnya' if id_ else ', and others') if len(v) > 6 else '')]
+                               for x, v in sorted(g.items(), key=lambda x: -len(x[1]))], nm)
     if nm == 'pencarian':
         k = ['Basis data', 'Kueri', 'Tahun', 'Tanggal', 'Rekaman'] if id_ else ['Database', 'Query', 'Years', 'Date', 'Records']
         b = [[x['basis'], x['kueri'], f'{x["dari"]}-{x["sampai"]}', x['tanggal'], x['jumlah']]
-             for x in p.data.get('pencarian', [])] or [[x[0], '[TULIS: kueri]', '', '', x[1]] for x in p.data['sumber']]
+             for x in p.data.get('pencarian', []) if 'bola salju' not in x['basis'] or x['berkas'] in str(p.data['sumber'])] or [[x[0], '[TULIS: kueri]', '', '', x[1]] for x in p.data['sumber']]
     elif nm == 'klaster':
         k = ['Klaster', 'Dokumen', 'Tahun median', 'Kata khas', 'Dokumen inti'] if id_ else [
             'Cluster', 'Documents', 'Median year', 'Characteristic keywords', 'Core documents']
@@ -1189,22 +1668,27 @@ def tabel_naskah(p, nm, bhs, tanda):
               '[' + '; '.join('@' + i for i in bagi(x['dokumen_inti'])[:3]) + ']']
              for x in baca_csv(p.p('peta', 'klaster.csv'))]
     elif nm == 'sitasi':
-        k = ['Dokumen', 'Sitasi', 'Sitasi ternormalisasi'] if id_ else ['Document', 'Citations', 'Normalised citations']
+        k = ['Dokumen', 'Sitasi', 'Dikutip dalam korpus', 'Sitasi ternormalisasi'] if id_ else ['Document', 'Citations', 'Cited within corpus', 'Normalised citations']
         d = sorted(baca_csv(p.p('peta', 'dokumen.csv')), key=lambda x: -int(x['sitasi'] or 0))[:10]
-        b = [[f'[@{x["id"]}]', x['sitasi'], f'{float(x["sitasi_ternormalisasi"]):.2f}'] for x in d]
+        b = [[f'[@{x["id"]}]', x['sitasi'], x['dikutip_dalam_korpus'], f'{float(x["sitasi_ternormalisasi"]):.2f}'] for x in d]
     elif nm == 'celah':
         k = ['Topik', 'Topik', 'Bersama', 'Harapan', 'OpenAlex dalam bidang'] if id_ else [
             'Topic', 'Topic', 'Observed', 'Expected', 'OpenAlex within field']
         b = [[x['a'], x['b'], x['bersama'], x['harapan'], '-' if x.get('openalex_konteks') is None else x['openalex_konteks']]
              for x in baca_json(p.p('celah.json')).get('pasangan', [])[:8]]
     elif nm == 'studi':
-        e = xlsx_mini.baca(p.p('ekstraksi.xlsx')) if os.path.exists(p.p('ekstraksi.xlsx')) else []
-        kol = [x for x in (e[0] if e else []) if x not in MATRIKS and '(kutipan' not in x and x != 'diisi_dari'][:4]
+        qa = {x['kode'] for x in rc.get('mutu', [])}
+        kol = [x for x in (eks[0] if eks else []) if x not in MATRIKS and '(kutipan' not in x and x != 'diisi_dari' and x not in qa][:5]
+        e = eks
         e = [x for x in e if any(x.get(z) for z in kol)]
-        k = ['Studi' if id_ else 'Study'] + kol
+        k = ['Studi' if id_ else 'Study'] + [x[0].upper() + x[1:].replace('_', ' ') for x in kol]
         b = [[f'[@{x["id"]}]'] + [x.get(z, '') for z in kol] for x in e]
     else:
         return None
+    return susun_tabel(k, b, nm)
+
+
+def susun_tabel(k, b, nm):
     if not b:
         return f'[TULIS: tabel {nm} belum ada isinya]'
     s = lambda x: str(x).replace('|', '/').replace('\n', ' ')
@@ -1242,14 +1726,33 @@ def draf(p, a):
     s = open(os.path.join(sambung.SINI, '..', 'references', f'kerangka-{a.bahasa}.md'), encoding='utf-8').read()
     m = re.search(r'<!-- klaster -->\n(.*?)<!-- /klaster -->\n', s, re.S)
     s = s.replace(m[0], ''.join(m[1].replace('#c#', str(c)) for c in range(1, p.data['peta']['klaster'] + 1)))
+    q = [x['kode'] for x in p.data.get('rancangan', {}).get('pertanyaan', [])] or ['PP1', 'PP2', 'PP3', 'PP4']
+    m = re.search(r'<!-- pertanyaan -->\n(.*?)<!-- /pertanyaan -->\n', s, re.S)
+    s = s.replace(m[0], ''.join(m[1].replace('#q#', x).replace('#i#', str(i)) for i, x in enumerate(q[1:-1], 3)))
+    dan = 'dan' if a.bahasa == 'id' else 'and'
+    s = s.replace('#q1#', q[0]).replace('#qn#', q[-1]).replace('#in#', str(max(3, len(q) + 1))).replace(
+        '#qs#', f'{", ".join(q[:-1])}, {dan} {q[-1]}' if len(q) > 2 else f' {dan} '.join(q))
     if a.judul:
         s = re.sub(r'^# .*', lambda _: '# ' + a.judul, s, count=1)
-    for g in set(re.findall(r'!\[.*?\]\((.+?)\)', s)):
-        if not os.path.exists(p.p(g)) and g != 'prisma.svg':
-            s = re.sub(r'!\[.*?\]\(' + re.escape(g) + r'\)\n+', '', s)
+    p.data['bahasa_naskah'] = a.bahasa
     if not os.path.exists(p.p('prisma.svg')):
         tulis_teks(p.p('prisma.svg'), gambar.prisma(hitung_prisma(p), a.bahasa))
-    p.data['bahasa_naskah'] = a.bahasa
+    alur(p)
+    gambar_telaah(p)
+    tak = {g for g in re.findall(r'!\[.*?\]\(gambar:(.+?)\)', s) if not cari_gambar(p, g)}
+
+    def saring_paragraf(m):                    # gambar yang tidak ada dibuang; paragrafnya tinggal menyebut gambar yang tersisa
+        g = re.findall(r'\{\{gbr\.([\w-]+)\}\}', m[0])
+        if not tak & set(g):
+            return m[0]
+        sisa = [f'{{{{gbr.{x}}}}}' for x in dict.fromkeys(g) if x not in tak]
+        baca = 'baca {}. Apa polanya, dan apa artinya bagi pertanyaan penelitian?' if a.bahasa == 'id' else \
+            'read {}. What is the pattern, and what does it mean for the research question?'
+        return f'[TULIS: {baca.format(f" {dan} ".join(sisa))}]\n\n' if sisa else ''
+    s = re.sub(r'(?m)^.*\{\{gbr\..*\n+', saring_paragraf, s)
+    if not p.data.get('rancangan', {}).get('lensa'):
+        s = re.sub(r'<!-- lensa -->\n.*?<!-- /lensa -->\n', '', s, flags=re.S)
+    s = re.sub(r'<!-- /?lensa -->\n', '', s)
     tulis_teks(p.p('draf.md'), s)
     p.simpan('draf', a.bahasa)
     print(f'{p.p("draf.md")}: kerangka dengan {s.count("[TULIS")} bagian yang perlu ditulis.')
@@ -1264,16 +1767,30 @@ def susun(p, a):
     kor = {r['id']: r for r in p.korpus()}
     luar = rujukan_luar(p)
     semua = {**luar, **kor}
+    asli = re.sub(r'<!--(?!p-->).*?-->\n?', '', asli, flags=re.S)
+    try:
+        nomor = naskah.penomoran(asli, bhs)
+    except ValueError as e:
+        raise Galat(str(e))
+    v.update(nomor)
     asing = {t for t in naskah.TOKEN.findall(asli) if t not in v and not t.startswith('tabel.')}
     if asing:
         raise Galat('Token tidak dikenal di draf.md: ' + ', '.join(sorted(asing)))
-    s = asli
+    alur(p)
+    gambar_telaah(p)
+    tulis_teks(p.p('prisma.svg'), gambar.prisma(hitung_prisma(p), bhs))
+    hilang = sorted(g for g in set(re.findall(r'\]\(gambar:(.+?)\)', asli)) if not cari_gambar(p, g))
+    if hilang:
+        raise Galat('Gambar tidak ada: ' + ', '.join(hilang) + '. Jalankan peta atau grafik, atau hapus dari draf.md.')
+    s = re.sub(r'\]\(gambar:(.+?)\)', lambda m: f']({cari_gambar(p, m[1])})', asli)
     for t in set(re.findall(r'\{\{\s*tabel\.(\w+)\s*\}\}', s)):
         b = tabel_naskah(p, t, bhs, None)
         if b is None:
             raise Galat(f'Tabel tidak dikenal: {t}')
+        if bhs == 'id' and t not in ('kueri', 'pencarian', 'pola_lensa'):
+            b = re.sub(r'(?<=\| )[^|\n]+(?= \|)', lambda m: naskah.desimal(m[0]), b)
         s = re.sub(r'\{\{\s*tabel\.' + t + r'\s*\}\}', lambda _: b, s)
-    s, kosong = naskah.isi_token(s, v)
+    s, kosong = naskah.isi_token(s, v, bhs)
     ids = [i.strip()[1:] for g in naskah.SITASI.findall(s) for i in g.split(';')]
     rusak = [x for x in re.findall(r'\[@[^\]]*\]', s) if not naskah.SITASI.fullmatch(x)]
     tak = sorted({i for i in ids if i not in semua})
@@ -1284,6 +1801,7 @@ def susun(p, a):
     pakai = {i: semua[i] for i in ids}
     th = naskah.tanda_tahun(pakai.values())
     dan = '&'
+    s = re.sub(r'(?<=\| )\[@(A[0-9a-f]{6})\](?= \|)', lambda m: f'{naskah.sebut(semua[m[1]], dan)} ({th[m[1]]})', s)
     s = naskah.SITASI.sub(lambda m: '(' + '; '.join(
         f'{naskah.sebut(semua[i], dan)}, {th[i]}' for i in sorted(
             (x.strip()[1:] for x in m[1].split(';')), key=lambda i: (naskah.sebut(semua[i], dan).lower(), th[i]))) + ')', s)
@@ -1294,12 +1812,11 @@ def susun(p, a):
     dp = sorted((naskah.pustaka(r, th[i]) for i, r in pakai.items()), key=str.lower)
     s = s.rstrip() + '\n\n## ' + ('Daftar Pustaka' if bhs == 'id' else 'References') + '\n\n' + ''.join(
         f'<!--p-->\n{x}\n\n' for x in dp)
-    tulis_teks(p.p('prisma.svg'), gambar.prisma(hitung_prisma(p), bhs))
     gagal = naskah.docx(s, p.p('naskah.docx'), p.f)
     tulis_teks(p.p('naskah.md'), s.replace('<!--p-->\n', ''))
     tulis_teks(p.p('pustaka.bib'), '\n'.join(naskah.bibtex(r) for r in pakai.values()))
     eks = {b['id']: b for b in xlsx_mini.baca(p.p('ekstraksi.xlsx'))} if os.path.exists(p.p('ekstraksi.xlsx')) else {}
-    angka = naskah.periksa_angka(asli, semua, eks)
+    angka = naskah.periksa_angka(asli, semua, eks, {str(t) for t in range(v['tahun_awal'], v['tahun_akhir'] + 1)})
     masuk = {b['id'] for b in p.saringan(False) if putusan(b) == 'I'}
     p.simpan('susun', f'{len(pakai)} rujukan, {len(angka)} angka perlu diperiksa')
     print(f'{p.p("naskah.docx")}: {len(pakai)} rujukan ({sum(i in kor for i in pakai)} dari korpus), '
@@ -1310,11 +1827,14 @@ def susun(p, a):
         print('ANGKA BELUM ADA:', ', '.join(kosong))
     if tarik:
         print('DITARIK, jangan disitasi sebagai bukti:', ', '.join(tarik))
-    keluar = sorted(i for i in pakai if i in kor and i not in masuk) if masuk else []
+    ulas = {impor.rapikan_doi(x['doi']) for x in p.data.get('rancangan', {}).get('tinjauan', [])}       # memang bukan studi yang ditelaah
+    keluar = sorted(i for i in pakai if i in kor and i not in masuk and kor[i]['doi'] not in ulas) if masuk else []
     if keluar:
         print('PERIKSA: disitasi padahal tidak lolos penyaringan:', ', '.join(keluar))
     for x, k in angka[:40]:
         print(f'PERIKSA ANGKA {x}: "{k}"')
+    for x in naskah.periksa_koherensi(asli, p.data.get('rancangan', {}), bhs):
+        print('KOHERENSI:', x)
     if gagal:
         print('Gambar perlu disisipkan manual (tidak ada pengubah SVG):', ', '.join(gagal))
 
@@ -1329,10 +1849,12 @@ def main():
         x = s.add_parser(nm, help=bantu)
         x.set_defaults(f=f)
         return x
+    x = sub('rancang', rancang, 'membaca rancangan.json: PICOC, pertanyaan, kriteria, mutu')
+    x.add_argument('berkas')
     x = sub('cari', cari, 'mencari di OpenAlex (judul dan abstrak)')
-    x.add_argument('kueri', help='boleh memakai AND, OR, NOT, tanda kurung, dan "frasa"')
-    x.add_argument('--dari', type=int, default=th - 10)
-    x.add_argument('--sampai', type=int, default=th)
+    x.add_argument('kueri', nargs='?', help='bawaan: kueri dari rancangan; boleh memakai AND, OR, NOT, tanda kurung, dan "frasa"')
+    x.add_argument('--dari', type=int)
+    x.add_argument('--sampai', type=int)
     x.add_argument('--maks', type=int, default=2000)
     x = sub('gabung', gabung, 'menggabung ekspor basis data dan membuang duplikat')
     x.add_argument('berkas', nargs='+', help='.csv .txt .ris .bib .nbib; sebutkan semuanya setiap kali')
@@ -1340,6 +1862,8 @@ def main():
     x.add_argument('--tahun', help='misalnya 2018-2026')
     x.add_argument('--bahasa', help='misalnya en,id')
     x.add_argument('--tanpa-jenis', help='jenis dokumen yang dikeluarkan, misalnya "editorial,erratum"')
+    x = sub('bola-salju', bola_salju, 'satu putaran: rujukan dan pengutip dari dokumen yang lolos')
+    x.add_argument('--min', type=int, default=2, help='rujukan diambil bila dikutip paling sedikit sekian dokumen')
     sub('lengkapi', lengkapi, 'mengambil referensi versi OpenAlex lewat DOI')
     x = sub('gold', gold, 'mengukur recall terhadap artikel yang wajib tertangkap')
     x.add_argument('berkas', help='satu DOI atau judul per baris')
@@ -1354,7 +1878,7 @@ def main():
     x.add_argument('--min-kata', type=int, help='kemunculan minimal kata kunci')
     x.add_argument('--tesaurus', help='format VOSviewer: label<TAB>replace by')
     x.add_argument('--bahasa-gambar', choices=('id', 'en'), default='id')
-    x = sub('nama', beri_nama, 'menamai klaster: nama "1=Pseudo-label" "2=..."')
+    x = sub('nama', beri_nama, 'menamai klaster: nama "1=Nama klaster" "2=..."')
     x.add_argument('nama', nargs='+')
     x = sub('pilih', pilih, 'memilih dokumen untuk teks penuh dari tiap klaster')
     x.add_argument('--jumlah', type=int, help='bawaan: semua')
@@ -1371,8 +1895,15 @@ def main():
     x.add_argument('--silang', action='append', help='dua kolom ekstraksi, misalnya "metode,populasi"; boleh diulang')
     x.add_argument('--cek', action='append', help='kueri tambahan untuk menguji satu celah; hasilnya jadi token cek1, cek2')
     x.add_argument('--tanpa-cek', action='store_true', help='jangan menghitung ulang di OpenAlex')
-    x = sub('teks', teks, 'daftar PDF akses terbuka untuk artikel terpilih')
+    x = sub('grafik', grafik_r, 'menjalankan bibliometrix di R: 30 lebih gambar dan galeri.html')
+    x.add_argument('--rscript', help='letak Rscript bila tidak ada di PATH')
+    sub('lensa', lensa, 'menghitung tema dan irisannya lewat pola kata di rancangan')
+    x = sub('uji-buta', uji_buta, 'sampel acak tanpa usulan AI untuk menguji penyaringan; jalankan lagi setelah diisi')
+    x.add_argument('--persen', type=float, default=15)
+    x = sub('teks', teks, 'daftar teks penuh akses terbuka untuk artikel terpilih; --unduh mengambilnya dari PubMed Central dan penerbit')
     x.add_argument('--unduh', action='store_true')
+    x = sub('nilai-teks', nilai_teks, 'penilaian teks penuh oleh AI: CSV id,putusan,kode,dasar')
+    x.add_argument('berkas')
     x = sub('isi', isi, 'mengisi ekstraksi dari CSV id,kolom,nilai,kutipan,asal (asal: abstrak atau teks)')
     x.add_argument('berkas')
     x = sub('rujuk', rujuk, 'menambah rujukan di luar korpus lewat DOI, untuk pendahuluan dan metode')
@@ -1380,13 +1911,13 @@ def main():
     x = sub('draf', draf, 'membuat kerangka draf.md dengan token angka')
     x.add_argument('--bahasa', choices=('id', 'en'), default='id')
     x.add_argument('--judul', default='')
-    x = sub('susun', susun, 'mengisi angka dan sitasi, lalu membuat naskah.docx')
+    x = sub('susun', susun, 'mengisi angka dan sitasi, memeriksa koherensi, lalu membuat naskah.docx')
     x = sub('mode', mode, 'ai: usulan AI dipakai sementara; orang: hanya keputusan orang')
     x.add_argument('pilihan', choices=('ai', 'orang'))
     sub('status', status, 'tahap sekarang dan langkah berikutnya')
     a = u.parse_args()
     if a.perintah == 'nama' and any('=' not in x for x in a.nama):
-        u.error('tulis nama sebagai nomor=nama, misalnya "1=Pseudo-label"')
+        u.error('tulis nama sebagai nomor=nama, misalnya "1=Nama klaster"')
     try:
         a.f(Proyek(a.proyek), a)
     except (Galat, impor.LayananGagal, FileNotFoundError, PermissionError) as e:

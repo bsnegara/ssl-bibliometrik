@@ -4,16 +4,16 @@
 
 | Langkah | Isi | Di plugin ini |
 | --- | --- | --- |
-| 1 | Pertanyaan dan batas studi | `protokol.md` |
-| 2 | Kueri | `cari`, `gold` |
+| 1 | Pertanyaan, PICOC, dan batas studi | `rancang`, `protokol.md` |
+| 2 | Kueri dari P, I, dan konteks | `rancang`, `cari`, `gold` |
 | 3 | Pemilihan basis data | protokol bagian 3 |
 | 4 | Penyaringan data dan cek silang | `gabung`, `duplikat.csv` |
-| 5 | Pembersihan | `saring`, `cek-saring` |
-| 6 | Pendekatan bibliometrik | `peta` |
+| 5 | Pembersihan | `saring`, `cek-saring`, `bola-salju`, `uji-buta` |
+| 6 | Pendekatan bibliometrik | `peta`, `grafik` |
 | 7 | Penamaan topik klaster | `nama` |
 | 8 | Pengurutan dan pemilihan sampel | `pilih` |
-| 9 | Telaah sistematis | `matriks` |
-| 10 | Kontribusi teoretis | `celah`, `draf`, `susun` |
+| 9 | Telaah sistematis | `teks`, `nilai-teks`, `matriks`, `isi` |
+| 10 | Kontribusi teoretis | `lensa`, `celah`, `draf`, `susun` |
 
 Sumber: Marzi, G., Balzano, M., Caputo, A., & Pellegrini, M. M. (2025). Guidelines for Bibliometric-Systematic Literature Reviews: 10 steps to combine analysis, synthesis and theory development. *International Journal of Management Reviews, 27*, 81-103. https://doi.org/10.1111/ijmr.12381
 
@@ -30,8 +30,19 @@ Sumber: Marzi, G., Balzano, M., Caputo, A., & Pellegrini, M. M. (2025). Guidelin
 - **Nama penulis** dicocokkan lewat nama akhir dan inisial. Orang berbeda dengan nama yang sama, seperti Wang L, akan tergabung. Jangan menarik kesimpulan tentang orang dari tabel ini.
 - **Negara** dihitung per dokumen dari semua afiliasi, bukan hanya penulis korespondensi. Angkanya berbeda dari tabel negara di bibliometrix.
 
+- **Lonjakan kata kunci.** Automaton dua keadaan Kleinberg, s = 2 dan gamma = 1. Pada rentang tahun pendek, lonjakan hanya petunjuk.
+- **SCP dan MCP.** Dokumen menurut negara penulis pertama, ditulis dalam satu negara atau lintas negara.
+
+## Uji penyaringan
+
+- **Recall gold.** Bagian artikel acuan yang tertangkap kueri. Artikelnya dipilih sebelum kueri dijalankan.
+- **Rasio kueri.** Bagian rekaman tersaring yang lolos judul dan abstrak. Nilai rendah berarti kueri terlalu lebar.
+- **Uji buta.** Sampel acak 15 persen, paling sedikit 20 rekaman, dinilai orang tanpa melihat usulan AI. Laporkan kesepakatan dan kappa Cohen.
+- **Bola salju.** Satu putaran rujukan dan pengutip dari dokumen yang lolos, dibatasi istilah Population dan Intervention.
+
 ## Mencari celah
 
+- **Lensa tema.** Dokumen dihitung bila judul, abstrak, atau kata kuncinya cocok dengan pola. Perkiraan bila acak adalah jumlah lensa A kali jumlah lensa B dibagi jumlah dokumen. Pola bisa luput atau salah tangkap, jadi baca contohnya.
 - **Topik yang jarang bertemu.** Kata kunci yang muncul di 2,5 sampai 40 persen dokumen dipasangkan. Pasangan dicatat bila kemunculan bersamanya paling banyak sepertiga dari harapan bila acak (frekuensi A kali frekuensi B dibagi jumlah dokumen). Lalu jumlahnya dihitung ulang di OpenAlex. Bila di sana ada 10 atau lebih, atau tiga kali harapan, pasangan ditandai kemungkinan bukan celah. Batas ini patokan praktis.
 - **Klaster yang jarang terhubung.** Bobot kopling antara dua klaster dibagi bobot yang diharapkan dari total keduanya.
 - **Naik dan turun.** Porsi dokumen yang memuat kata kunci, sebelum dan sejak sepertiga waktu terakhir.

@@ -4,7 +4,7 @@
 
 ![Sampul SLR Bibliometrik](gambar/sampul.png)
 
-Versi 1.0.0
+Versi 1.1.0
 
 Memandu tinjauan literatur sistematis yang digabung dengan analisis bibliometrik di Claude, dari pencarian sampai celah riset dan draf naskah. Alurnya mengikuti [B-SLR sepuluh langkah](https://doi.org/10.1111/ijmr.12381) dan PRISMA 2020.
 
@@ -12,6 +12,13 @@ Memandu tinjauan literatur sistematis yang digabung dengan analisis bibliometrik
 
 - "Kerjakan SLR dan bibliometrik tentang ... secara otomatis sampai draf." Claude berhenti di tiga titik persetujuan.
 - "Bantu saya membuat SLR dan bibliometrik tentang ..." untuk bekerja langkah demi langkah.
+
+**Baru di versi 1.1**
+
+- PICOC lengkap, kriteria inklusi dan eksklusi berkode, serta kueri yang disusun dari Population, Intervention, dan Context untuk OpenAlex, Scopus, Web of Science, PubMed, dan IEEE Xplore.
+- Lebih dari 30 grafik bibliometrix di R dengan galeri, termasuk historiograf, evolusi tema, dan lonjakan kata kunci.
+- Lensa tema dengan UpSet plot, bola salju satu putaran, uji buta penyaringan, dan penilaian mutu studi.
+- Kerangka naskah IMRaD yang lebih rinci, dengan pemeriksaan angka dan koherensi.
 
 **Data yang bisa dibaca:** ekspor Scopus (CSV), Web of Science (plain text), PubMed (.nbib), RIS, BibTeX, dan Publish or Perish (CSV), atau pencarian langsung ke OpenAlex.
 
@@ -21,17 +28,20 @@ Memandu tinjauan literatur sistematis yang digabung dengan analisis bibliometrik
 
 | Berkas | Isi |
 | --- | --- |
+| `protokol.md` | PICOC, pertanyaan, kriteria, kueri setiap basis data, dan butir mutu |
 | `korpus.csv`, `duplikat.csv`, `log.csv` | Data gabungan, duplikat, dan catatan setiap langkah |
 | `saringan.xlsx` | Lembar penyaringan untuk dua orang, dengan kappa Cohen |
 | `peta/` | Tabel, gambar SVG, dan berkas untuk VOSviewer desktop |
 | `peta/vosviewer-*.html` | Peta interaktif VOSviewer Online, tinggal dibuka di peramban |
-| `peta/analisis.R` | Analisis bibliometrix, dan `Rscript analisis.R shiny` untuk biblioshiny |
+| `peta/hasil/galeri.html` | Lebih dari 30 grafik bibliometrix, bila R tersedia |
+| `lensa.svg`, `uji-buta.xlsx` | Irisan tema dan lembar uji buta penyaringan |
+| `peta/analisis.R` | Skrip bibliometrix yang bisa dijalankan sendiri, dan `Rscript analisis.R shiny` untuk biblioshiny |
 | `ekstraksi.xlsx` | Matriks ekstraksi dengan kolom kutipan dan halaman |
 | `celah-bukti.md` | Kandidat celah riset beserta angka dan id dokumennya |
 | `prisma.svg`, `laporan.html` | Diagram alur dan laporan |
-| `naskah.docx`, `pustaka.bib` | Draf naskah dan daftar pustaka |
+| `naskah.docx`, `pustaka.bib` | Draf naskah IMRaD dan daftar pustaka |
 
-**Internet:** hanya pencarian dan pelengkapan referensi yang memerlukan `api.openalex.org`. Tambahkan situs itu di Settings > Capabilities > Allowed websites, atau unggah ekspor basis data saja.
+**Internet:** pencarian dan pelengkapan referensi memerlukan `api.openalex.org`, dan unduhan teks penuh terbuka memerlukan `pmc-oa-opendata.s3.amazonaws.com`. Tambahkan situsnya di Settings > Capabilities > Allowed websites, atau unggah ekspor basis data saja.
 
 **Mencoba di komputer** dengan Python 3.9 atau lebih baru, tanpa pustaka tambahan:
 
@@ -47,7 +57,7 @@ Data contoh diambil dari OpenAlex pada 26 Desember 2026 dan belum disaring.
 
 **Komponen lain:** [VOSviewer Online](https://github.com/neesjanvaneck/VOSviewer-Online), lisensi MIT, hak cipta CWTS, Leiden University. Pemendek tautan di dalamnya dimatikan supaya tidak menghubungi situs luar. bibliometrix tidak disertakan; skrip R memasangnya dari CRAN.
 
-**Sitasi:** Benny Sukma Negara. (2026). *SLR Bibliometrik* (Versi 1.0.0) [Perangkat lunak]. Zenodo. https://doi.org/10.5281/zenodo.25653033
+**Sitasi:** Benny Sukma Negara. (2026). *SLR Bibliometrik* (Versi 1.0.0) [Perangkat lunak]. Zenodo. https://doi.org/10.5281/zenodo.25653033. DOI ini menunjuk ke versi 1.0.0; versi 1.1.0 mendapat DOI sendiri setelah dirilis.
 
 **Lisensi:** [MIT](LICENSE), hak cipta 2026 Benny Sukma Negara. VOSviewer Online tetap memakai [lisensinya sendiri](skills/slr-bibliometrik/aset/vosviewer-online.LICENSE.txt).
 

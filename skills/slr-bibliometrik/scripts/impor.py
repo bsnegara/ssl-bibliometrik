@@ -548,11 +548,45 @@ def jumlah_openalex(kueri, dari, sampai):
                   'per-page': 1, 'select': 'id'})['meta']['count']
 
 
+def bola_salju(inti, rujukan, saringan, dari, sampai, maks=2000):
+    """Satu putaran: yang dirujuk (rujukan) dan yang merujuk (inti). Saringan menjaga hasilnya tetap di dalam bidang."""
+    h, s = {}, f"title_and_abstract.search:{saringan.replace(',', ' ')},publication_year:{dari}-{sampai}"
+    for medan, ids in (('openalex', sorted(rujukan)), ('cites', sorted(inti))):
+        for i in range(0, len(ids), 80):
+            hal, total = 1, None
+            while total is None or (hal - 1) * 200 < min(total, maks):
+                d = ambil({'filter': f"{medan}:{'|'.join(ids[i:i + 80])},{s}", 'select': PILIH, 'per-page': 200, 'page': hal})
+                total, hal = d['meta']['count'], hal + 1
+                for w in d['results']:
+                    if w.get('title'):
+                        h.setdefault(w['id'], dari_openalex(w))
+    return list(h.values())
+
+
 def rujukan_doi(dois):
     h = []
     for i in range(0, len(dois), 40):
         h += [dari_openalex(w) for w in ambil({'filter': 'doi:' + '|'.join(dois[i:i + 40]), 'select': PILIH,
                                                'per-page': 100})['results']]
+    return h
+
+
+def teks_pmc(dois):
+    """{doi: teks penuh} dari koleksi akses terbuka PubMed Central, lewat nomor PMC yang dicatat OpenAlex."""
+    h, dois = {}, list(dois)
+    for i in range(0, len(dois), 40):
+        d = ambil({'filter': 'doi:' + '|'.join(dois[i:i + 40]), 'per-page': 50, 'select': 'doi,ids'})
+        for w in d.get('results', []):
+            m = re.search(r'(\d+)/?$', (w.get('ids') or {}).get('pmcid') or '')
+            if not m:
+                continue
+            dasar = 'https://pmc-oa-opendata.s3.amazonaws.com/'
+            try:
+                k = re.findall(r'<Key>([^<]+\.txt)</Key>', unduh(f'{dasar}?list-type=2&prefix=PMC{m[1]}.').decode())
+                if k:
+                    h[rapikan_doi(w['doi'])] = unduh(dasar + sorted(k)[-1]).decode('utf-8', 'replace')
+            except (OSError, ValueError):
+                pass
     return h
 
 

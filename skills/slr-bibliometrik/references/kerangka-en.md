@@ -1,115 +1,275 @@
-# [TULIS: title naming the topic, "a bibliometric and systematic literature review", and the years]
+# [TULIS: title naming the topic, "a systematic and bibliometric literature review", and the years covered]
 
 ## Abstract
 
-[TULIS: background, aim, methods, results, conclusion, at most 250 words. Numbers through tokens only.]
+[TULIS: at most 250 words, in this order: background and problem (1 or 2 sentences), aim, methods (databases, {{n_dipetakan}} documents mapped, {{n_ekstraksi}} studies reviewed), main result for each question with its number, then conclusion and implication. Numbers through tokens only.]
 
 **Keywords:** [TULIS: 4 to 6 keywords]
 
 ## 1. Introduction
 
-[TULIS: the problem and why it matters, with citations]
+[TULIS: paragraph 1, the problem. Start from the situation readers face, give its size with a citation, then the consequence of leaving it unsolved.]
 
-[TULIS: earlier reviews on this topic and what they left unanswered. If none is in the corpus, search first and add them with rujuk]
+[TULIS: paragraph 2, the approach. What has been done so far, from older methods to the approach under review, and why that approach is attractive.]
 
-[TULIS: research questions from the protocol]
+[TULIS: paragraph 3, the tension. Show results that disagree or a question that remains open, comparing at least two cited studies.]
 
-## 2. Methods
+[TULIS: paragraph 4, earlier reviews. Read {{tbl.tinjauan}}: what they answered, then one firm sentence on what is still unanswered. That is the reason this article exists.]
 
-### 2.1 Design
+**{{tbl.tinjauan}}.** Earlier reviews and what they leave unanswered
 
-This study combines bibliometric analysis with a systematic review [@Ad5ed2a]. Reporting draws on PRISMA 2020 [@A32b3bf].
+{{tabel.tinjauan}}
 
-### 2.2 Search
+[TULIS: paragraph 5, aim and contributions. Name 2 or 3 contributions that the Results and Discussion actually deliver.]
 
-We searched {{basis_data}} (Table 1). The search returned {{n_ditemukan}} records; {{n_duplikat}} duplicates and {{n_kriteria_awal}} records outside the year, language, or document type criteria were removed.
+This review answers the research questions in {{tbl.pertanyaan}}. [TULIS: one or two sentences on why they come in this order, for example from the shape of the field, through design and performance, to gaps.]
 
-**Table 1.** Search strategy
+**{{tbl.pertanyaan}}.** Research questions, analyses, and tools
+
+{{tabel.pertanyaan}}
+
+## 2. Conceptual Background
+
+[TULIS: 2 to 4 paragraphs. Define the core terms, the taxonomy or types of approach, and the measures or data commonly used. After this section readers should be able to understand every table in the Results. Do not report findings from the corpus here.]
+
+## 3. Methods
+
+### 3.1 Design
+
+This study combines bibliometric analysis with a systematic review [@Ad5ed2a]. Reporting draws on PRISMA 2020 [@A32b3bf]. {{gbr.alur}} summarises the stages: the bibliometric analysis shows the shape of the field, the content review answers the questions on design and performance, and the two are brought together to formulate research gaps.
+
+![{{gbr.alur}}. Review workflow](gambar:alur)
+
+### 3.2 PICOC and search strategy
+
+The scope was defined with PICOC ({{tbl.picoc}}). The query was built from Population, Intervention, and Context only. Comparison and Outcome were applied during screening and extraction, because abstracts often leave them out and relevant articles could be missed.
+
+**{{tbl.picoc}}.** PICOC and search terms
+
+{{tabel.picoc}}
+
+We searched {{basis_data}} on {{tanggal_cari}} ({{tbl.pencarian}}). [TULIS: why these databases and years were chosen, and which databases were not searched.] Equivalent queries for other databases are in Appendix A.
+
+**{{tbl.pencarian}}.** Searches that were run
 
 {{tabel.pencarian}}
 
-### 2.3 Screening
+Query completeness was tested with {{gold_total}} reference articles selected before the query was run. The query captured {{gold_dapat}} of them ({{tbl.gold}}), and {{rasio_kueri}} of the screened records moved on to the next stage. [TULIS: changes made to the query after this test, if any.]
 
-[TULIS: inclusion and exclusion criteria from the protocol, who screened, and how disagreements were resolved]
+**{{tbl.gold}}.** Reference articles used to test the query
 
-Titles and abstracts of {{n_disaring}} records were screened and {{n_keluar_judul}} were excluded (Figure 1).
+{{tabel.gold}}
 
-![Figure 1. Selection flow, following the PRISMA 2020 order with an added bibliometric mapping stage](prisma.svg)
+### 3.3 Eligibility criteria
 
-### 2.4 Bibliometric analysis
+{{tbl.kriteria}} lists the inclusion and exclusion criteria. Each excluded record was given one code. [TULIS: explain which criterion caused the most doubt and how it was resolved.]
 
-Documents were grouped by bibliographic coupling [@Aaf67c0] with cosine weights and the Louvain algorithm [@A771f54] at resolution {{resolusi}}. Modularity was {{modularitas}} and agreement across repeated runs was {{kestabilan}}. The theme map uses the co-occurrence of {{n_kata}} keywords that appear in at least {{min_kata}} documents. [TULIS: name VOSviewer Online or bibliometrix only if their output is actually used, citing Ab235e0 or A01b2c1 and the version]
+**{{tbl.kriteria}}.** Inclusion and exclusion criteria
 
-### 2.5 Content analysis
+{{tabel.kriteria}}
 
-[TULIS: how articles were selected, which fields were extracted, and whether from full text or abstracts only]
+### 3.4 Screening
 
-### 2.6 Use of AI
+The search returned {{n_ditemukan}} records. After {{n_duplikat}} duplicates and {{n_kriteria_awal}} records outside the year, language, or document type limits were removed, {{n_disaring}} records were screened by title and abstract, and {{n_keluar_judul}} of them were excluded ({{gbr.prisma}}). [TULIS: who screened, how many people, how disagreements were resolved, and kappa if available. If the blind test has been completed, report buta_n, buta_sama, and buta_kappa; if not, say so.]
 
-[TULIS: tool and version, stages assisted, who checked, and how. See the example in metode.md]
+![{{gbr.prisma}}. Study selection, following PRISMA 2020 with an added bibliometric mapping stage](gambar:prisma)
 
-## 3. Results
+Full texts were sought for {{n_dicari}} documents. Of these, {{n_tak_dapat}} could not be obtained, {{n_dinilai}} were assessed for eligibility, {{n_keluar_penuh}} were excluded, and {{n_masuk}} entered the content review. [TULIS: where the full texts came from and how this affects how representative the studies are.]
 
-### 3.1 Development of the field
+### 3.5 Bibliometric analysis
 
-The corpus holds {{n_dipetakan}} documents published from {{tahun_awal}} to {{tahun_akhir}} in {{n_sumber}} sources by {{n_penulis}} authors. [TULIS: read the pattern in Figure 2]
+Documents were grouped by bibliographic coupling [@Aaf67c0] with cosine weights and the Louvain algorithm [@A771f54]. The keyword map uses the co-occurrence of {{n_kata}} keywords that appear in at least {{min_kata}} documents. [TULIS: name bibliometrix (A01b2c1) with {{versi_bibliometrix}} and VOSviewer Online (Ab235e0) only if their results are used. Also explain where the keywords come from and how synonyms were merged.] {{tbl.pengaturan}} lists the settings of each analysis.
 
-![Figure 2. Documents per year](peta/gambar-1-tahun.svg)
+**{{tbl.pengaturan}}.** Analysis settings
 
-**Table 2.** Most cited documents
+{{tabel.pengaturan}}
+
+<!-- lensa -->
+Theme lenses were used to test the gaps. A lens is a word pattern that marks whether the title, abstract, or keywords of a document mention a given theme. Overlaps between lenses were compared with the number expected if the two themes were unrelated. The full patterns are in Appendix B. [TULIS: why these lenses were chosen, tied to the research questions.]
+
+<!-- /lensa -->
+### 3.6 Extraction and quality assessment
+
+[TULIS: the extracted fields and the question each one answers, who extracted them, and the source: {{n_teks}} studies from full text and {{n_abstrak}} from the abstract only.] Each study was assessed on the items in {{tbl.mutu_butir}}: one if met, half if partly met, and zero if not met. Studies scoring below half of the maximum were still reported, but flagged.
+
+**{{tbl.mutu_butir}}.** Quality assessment items
+
+{{tabel.mutu_butir}}
+
+### 3.7 Use of AI
+
+[TULIS: tool and version, stages supported, who checked the output, and how. See the example in metode.md]
+
+## 4. Results
+
+[TULIS: one opening paragraph that gives the order of this section by research question.]
+
+### 4.1 #q1#: development and structure of the field
+
+#### Publications and sources
+
+The corpus holds {{n_dipetakan}} documents published from {{tahun_awal}} to {{tahun_akhir}} in {{n_sumber}} sources, by {{n_penulis}} authors from {{n_negara}} countries. [TULIS: read the pattern in {{gbr.produksi-tahunan}}. Name any incomplete year.]
+
+![{{gbr.produksi-tahunan}}. Documents per year](gambar:produksi-tahunan)
+
+[TULIS: where the field publishes. Read {{gbr.sumber-teratas}} and the Bradford zones in {{gbr.bradford}}: concentrated or scattered, and what that means for searching.]
+
+![{{gbr.sumber-teratas}}. Sources with the most documents](gambar:sumber-teratas)
+
+![{{gbr.bradford}}. Bradford zones](gambar:bradford)
+
+[TULIS: who and from where. Read {{gbr.negara-scp-mcp}} and {{gbr.kolaborasi-negara}}; {{persen_lintas_negara}} of documents with a recorded country were written across countries.]
+
+![{{gbr.negara-scp-mcp}}. Country of the first author, by single-country (SCP) and multiple-country (MCP) publications](gambar:negara-scp-mcp)
+
+![{{gbr.kolaborasi-negara}}. Country collaboration network](gambar:kolaborasi-negara)
+
+#### Foundational documents and references
+
+[TULIS: read {{tbl.sitasi}}. Which documents are cited most, and what did they contribute to the field?]
+
+[TULIS: compare them with citations inside the corpus in {{gbr.historiograf}}. Which documents really shaped this field, rather than only being cited from outside it?]
+
+**{{tbl.sitasi}}.** Most cited documents
 
 {{tabel.sitasi}}
 
-### 3.2 Themes
+![{{gbr.historiograf}}. Historiograph of citations within the corpus](gambar:historiograf)
 
-[TULIS: read the theme map, including rising and declining topics]
+[TULIS: read {{gbr.ko-sitasi}}: which groups of references are shared, and which traditions remain separate.]
 
-![Figure 3. Keyword groups](peta/gambar-4-kata-kunci.svg)
+![{{gbr.ko-sitasi}}. Reference co-citation network](gambar:ko-sitasi)
 
-![Figure 4. Thematic map](peta/gambar-5-tematik.svg)
+#### Themes and how they shift
 
-### 3.3 Research clusters
+[TULIS: read the keyword network in {{gbr.jaringan-kata}} and the thematic map in {{gbr.peta-tematik}}. Which themes are motor, basic, niche, or emerging?]
 
-**Table 3.** Document clusters
+![{{gbr.jaringan-kata}}. Keyword co-occurrence network](gambar:jaringan-kata)
+
+![{{gbr.peta-tematik}}. Thematic map](gambar:peta-tematik)
+
+[TULIS: what rises and falls. Connect {{gbr.tren-topik}}, {{gbr.burst}}, and {{gbr.evolusi-tema}}. Take the numbers from celah-bukti.md or the result files.]
+
+![{{gbr.tren-topik}}. Trend topics](gambar:tren-topik)
+
+![{{gbr.burst}}. Keyword bursts by Kleinberg's algorithm](gambar:burst)
+
+![{{gbr.evolusi-tema}}. Thematic evolution across periods](gambar:evolusi-tema)
+
+#### Research clusters
+
+Bibliographic coupling produced {{n_klaster}} clusters ({{tbl.klaster}}) with a modularity of {{modularitas}} and a stability across runs of {{kestabilan}}; {{n_tanpa_klaster}} documents belong to no cluster. [TULIS: what the two values mean. A modularity below 0.3 means that cluster boundaries are blurred and the reading is exploratory.]
+
+**{{tbl.klaster}}.** Document clusters
 
 {{tabel.klaster}}
 
 <!-- klaster -->
-#### Cluster #c#: {{klaster#c#.nama}}
-
-[TULIS: synthesis of cluster #c# ({{klaster#c#.n}} documents). Compare findings across studies, do not list them one by one]
+**Cluster #c#: {{klaster#c#.nama}}.** [TULIS: synthesis of cluster #c# ({{klaster#c#.n}} documents). What question the cluster shares, what is agreed, and where its studies differ. Compare studies rather than listing them one by one.]
 
 <!-- /klaster -->
-### 3.4 Findings from the content analysis
+### 4.2 Characteristics and quality of the reviewed studies
 
-[TULIS: answer each research question from the extraction matrix]
+[TULIS: overview of the {{n_ekstraksi}} studies in {{tbl.studi}}: field, test data, and type of approach. To show the distribution of an extraction column, use tabel.sebaran_columnname.]
 
-**Table 4.** Summary of studies
+**{{tbl.studi}}.** Summary of the reviewed studies
 
 {{tabel.studi}}
 
-## 4. Discussion
+The mean quality score of the {{mutu_n}} studies is {{mutu_rata}} out of {{mutu_maks}}, with {{mutu_rendah}} studies below half of the maximum ({{gbr.mutu}}; scores per study in {{tbl.mutu}}, Appendix C). [TULIS: the weakest items and what they mean for confidence in the results that follow.]
 
-### 4.1 What the findings mean
+![{{gbr.mutu}}. Quality assessment by item](gambar:mutu)
 
-[TULIS: what is agreed, what conflicts, and why]
+<!-- pertanyaan -->
+### 4.#i# #q#: [TULIS: the subject of this question in a few words]
 
-### 4.2 Research gaps and agenda
+[TULIS: a direct answer to #q# in one or two sentences, then the evidence. Each paragraph covers one pattern, compares several studies, and explains why their results differ. Extraction columns holding numbers or percentages automatically get a figure named rentang-columnname.]
 
-[TULIS: each gap states the claim, the numeric evidence, the closest documents, why it matters, and a researchable question]
+<!-- /pertanyaan -->
+### 4.#in# #qn#: evidence for research gaps
 
-**Table 5.** Topics rarely studied together
+<!-- lensa -->
+[TULIS: read {{tbl.lensa}} and {{gbr.lensa}}. Which lenses are rare, and which overlaps fall far below expectation? A rare lens is not automatically a gap; name the pairs that have no reason to meet.]
+
+**{{tbl.lensa}}.** Theme lenses and their overlaps
+
+{{tabel.lensa}}
+
+![{{gbr.lensa}}. Overlaps between theme lenses](gambar:lensa)
+
+<!-- /lensa -->
+[TULIS: topic pairs in {{tbl.celah}}, empty cells in the cross table, and the results of the rebuttal searches in OpenAlex (tokens cek1, cek2, and so on).]
+
+**{{tbl.celah}}.** Topics rarely studied together
 
 {{tabel.celah}}
 
-### 4.3 Limitations
+## 5. Discussion
 
-[TULIS: databases not searched, number of reviewers, full texts not obtained, and limits of bibliometrics]
+### 5.1 Meaning of the findings
 
-## 5. Conclusion
+[TULIS: the first paragraph answers #qs# in one line of argument without repeating the numbers. The next paragraphs explain why the results look this way, where studies conflict, and how the findings compare with the reviews in {{tbl.tinjauan}}.]
 
-[TULIS: direct answers to the research questions]
+### 5.2 Research gaps and agenda
+
+[TULIS: one introductory paragraph on how the gaps relate. Each gap should build on the one before it.]
+
+**G1. [TULIS: name of the gap].** [TULIS: the gap statement, at least two pieces of evidence of different kinds (map figures, lens overlaps, or full text), the closest existing studies, why the gap matters, and one researchable question.]
+
+**G2. [TULIS: name of the gap].** [TULIS: same structure, and explain how it follows from G1.]
+
+**G3. [TULIS: name of the gap].** [TULIS: same structure, and explain how it follows from G2.]
+
+[TULIS: the research agenda as a numbered list, each item pointing to the gap it addresses.]
+
+### 5.3 Practical implications
+
+[TULIS: what readers should do now, addressed to clearly named groups. Every suggestion must rest on a finding in the Results.]
+
+### 5.4 Limitations
+
+[TULIS: threats in the search (databases, language, missed articles), screening (who decided), content review ({{n_tak_dapat}} full texts not obtained), and bibliometrics. For each, state the direction in which it may affect the conclusions.]
+
+## 6. Conclusion
+
+[TULIS: one paragraph answering #qs# in order, then one on the most pressing gap and what changes once it is answered. No numbers or citations that have not appeared before.]
 
 ## Declarations
 
-[TULIS: author contributions, funding, competing interests, data availability. To be filled in by the authors]
+**Author contributions:** [TULIS: completed by the authors]
+
+**Funding:** [TULIS: completed by the authors]
+
+**Competing interests:** [TULIS: completed by the authors]
+
+**Data availability:** [TULIS: where the corpus, screening sheet, extraction matrix, and scripts can be accessed]
+
+**Use of AI:** See Section 3.7. [TULIS: the authors' statement of responsibility, following the journal's policy]
+
+## Appendices
+
+### Appendix A. Queries for each database
+
+{{tbl.kueri}} gives equivalent queries for other databases. Only those in {{tbl.pencarian}} were actually run.
+
+**{{tbl.kueri}}.** Queries for each database
+
+{{tabel.kueri}}
+
+<!-- lensa -->
+### Appendix B. Theme lens patterns
+
+The patterns in {{tbl.pola}} were matched without regard to case.
+
+**{{tbl.pola}}.** Word pattern of each lens
+
+{{tabel.pola_lensa}}
+
+<!-- /lensa -->
+### Appendix C. Quality assessment of each study
+
+An asterisk (*) in {{tbl.mutu}} marks a score below half of the maximum.
+
+**{{tbl.mutu}}.** Quality score of each study
+
+{{tabel.mutu}}

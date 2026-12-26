@@ -4,8 +4,11 @@ type: software
 title: "SLR Bibliometrik: plugin Claude untuk tinjauan literatur sistematis dan analisis bibliometrik"
 authors:
   - name: "Benny Sukma Negara"
-version: 1.0.0
+version: 1.1.0
 date-released: 2026-12-26
-doi: 10.5281/zenodo.25653033
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25653033
+    description: "Versi 1.0.0 di Zenodo"
 license: MIT
 repository-code: "https://github.com/bsnegara/ssl-bibliometrik"
