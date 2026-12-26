@@ -1,8 +1,10 @@
 # SLR Bibliometrik
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25653033.svg)](https://doi.org/10.5281/zenodo.25653033)
+
 ![Sampul SLR Bibliometrik](gambar/sampul.png)
 
-Versi 0.2.1, purwarupa.
+Versi 1.0.0
 
 Memandu tinjauan literatur sistematis yang digabung dengan analisis bibliometrik di Claude, dari pencarian sampai celah riset dan draf naskah. Alurnya mengikuti [B-SLR sepuluh langkah](https://doi.org/10.1111/ijmr.12381) dan PRISMA 2020.
 
@@ -44,6 +46,8 @@ Data contoh diambil dari OpenAlex pada 26 Desember 2026 dan belum disaring.
 **Privasi:** kueri dan DOI dikirim ke OpenAlex. Skrip tidak mengirim abstrak, keputusan penyaringan, atau naskah.
 
 **Komponen lain:** [VOSviewer Online](https://github.com/neesjanvaneck/VOSviewer-Online), lisensi MIT, hak cipta CWTS, Leiden University. Pemendek tautan di dalamnya dimatikan supaya tidak menghubungi situs luar. bibliometrix tidak disertakan; skrip R memasangnya dari CRAN.
+
+**Sitasi:** Benny Sukma Negara. (2026). *SLR Bibliometrik* (Versi 1.0.0) [Perangkat lunak]. Zenodo. https://doi.org/10.5281/zenodo.25653033
 
 **Lisensi:** [MIT](LICENSE), hak cipta 2026 Benny Sukma Negara. VOSviewer Online tetap memakai [lisensinya sendiri](skills/slr-bibliometrik/aset/vosviewer-online.LICENSE.txt).
 

@@ -1,7 +1,7 @@
 {
   "name": "slr-bibliometrik",
   "displayName": "SLR Bibliometrik",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "license": "MIT",
   "description": "Tinjauan literatur sistematis dan bibliometrik dengan Claude, dari pencarian sampai celah riset dan draf naskah",
   "author": {
