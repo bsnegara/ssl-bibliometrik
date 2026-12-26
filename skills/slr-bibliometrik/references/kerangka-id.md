@@ -78,7 +78,7 @@ Teks penuh dicari untuk {{n_dicari}} dokumen. Sebanyak {{n_tak_dapat}} tidak dip
 
 ### 3.5 Analisis bibliometrik
 
-Dokumen dikelompokkan dengan kopling bibliografis [@Aaf67c0] berbobot kosinus dan algoritma Louvain [@A771f54]. Peta kata kunci memakai kemunculan bersama {{n_kata}} kata kunci yang muncul paling sedikit di {{min_kata}} dokumen. [TULIS: sebut bibliometrix (A01b2c1) beserta {{versi_bibliometrix}} dan VOSviewer Online (Ab235e0) hanya bila hasilnya dipakai. Jelaskan juga asal kata kuncinya dan cara menyatukan sinonim.] Pengaturan setiap analisis tercantum pada {{tbl.pengaturan}}.
+Dokumen dikelompokkan dengan kopling bibliografis [@Aaf67c0] berbobot kosinus dan algoritma Louvain [@A771f54]. Peta kata kunci memakai kemunculan bersama {{n_kata}} kata kunci yang muncul paling sedikit di {{min_kata}} dokumen. [TULIS: sebut bibliometrix (A01b2c1) beserta {{versi_bibliometrix}} dan VOSviewer Online (Ab235e0) hanya bila hasilnya dipakai. Untuk VOSviewer, sebutkan bahwa tata letaknya dari VOSviewer dan klasternya dari algoritma Louvain di atas. Jelaskan juga asal kata kuncinya dan cara menyatukan sinonim.] Pengaturan setiap analisis tercantum pada {{tbl.pengaturan}}.
 
 **{{tbl.pengaturan}}.** Pengaturan analisis
 
@@ -142,9 +142,9 @@ Korpus berisi {{n_dipetakan}} dokumen terbitan {{tahun_awal}} sampai {{tahun_akh
 
 #### Tema dan pergeserannya
 
-[TULIS: baca jaringan kata kunci pada {{gbr.jaringan-kata}} dan peta tematik pada {{gbr.peta-tematik}}. Tema mana yang menjadi motor, dasar, khusus, atau baru muncul?]
+[TULIS: baca jaringan kata kunci pada {{gbr.vosviewer-kata}} dan peta tematik pada {{gbr.peta-tematik}}. Tema mana yang menjadi motor, dasar, khusus, atau baru muncul?]
 
-![{{gbr.jaringan-kata}}. Jaringan kemunculan bersama kata kunci](gambar:jaringan-kata)
+![{{gbr.vosviewer-kata}}. Jaringan kemunculan bersama kata kunci, ditampilkan dengan VOSviewer Online](gambar:vosviewer-kata)
 
 ![{{gbr.peta-tematik}}. Peta tematik](gambar:peta-tematik)
 
@@ -163,6 +163,10 @@ Kopling bibliografis menghasilkan {{n_klaster}} klaster ({{tbl.klaster}}) dengan
 **{{tbl.klaster}}.** Klaster dokumen
 
 {{tabel.klaster}}
+
+[TULIS: baca {{gbr.vosviewer-dokumen}}. Klaster mana yang berdekatan atau bertumpuk, dokumen mana yang menjadi penghubung, dan mana yang terpencil? Kedekatan berarti rujukannya mirip, bukan mutunya setara.]
+
+![{{gbr.vosviewer-dokumen}}. Peta kopling bibliografis, ditampilkan dengan VOSviewer Online. Warna menunjukkan klaster pada {{tbl.klaster}}, dan ukuran lingkaran menunjukkan sitasi ternormalisasi](gambar:vosviewer-dokumen)
 
 <!-- klaster -->
 **Klaster #c#: {{klaster#c#.nama}}.** [TULIS: sintesis klaster #c# ({{klaster#c#.n}} dokumen). Apa pertanyaan bersama klaster ini, apa yang disepakati, dan di mana studinya berbeda. Bandingkan antarstudi, jangan mendaftar satu per satu.]

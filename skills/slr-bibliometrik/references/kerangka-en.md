@@ -78,7 +78,7 @@ Full texts were sought for {{n_dicari}} documents. Of these, {{n_tak_dapat}} cou
 
 ### 3.5 Bibliometric analysis
 
-Documents were grouped by bibliographic coupling [@Aaf67c0] with cosine weights and the Louvain algorithm [@A771f54]. The keyword map uses the co-occurrence of {{n_kata}} keywords that appear in at least {{min_kata}} documents. [TULIS: name bibliometrix (A01b2c1) with {{versi_bibliometrix}} and VOSviewer Online (Ab235e0) only if their results are used. Also explain where the keywords come from and how synonyms were merged.] {{tbl.pengaturan}} lists the settings of each analysis.
+Documents were grouped by bibliographic coupling [@Aaf67c0] with cosine weights and the Louvain algorithm [@A771f54]. The keyword map uses the co-occurrence of {{n_kata}} keywords that appear in at least {{min_kata}} documents. [TULIS: name bibliometrix (A01b2c1) with {{versi_bibliometrix}} and VOSviewer Online (Ab235e0) only if their results are used. For VOSviewer, state that the layout comes from VOSviewer and the clusters from the Louvain algorithm above. Also explain where the keywords come from and how synonyms were merged.] {{tbl.pengaturan}} lists the settings of each analysis.
 
 **{{tbl.pengaturan}}.** Analysis settings
 
@@ -142,9 +142,9 @@ The corpus holds {{n_dipetakan}} documents published from {{tahun_awal}} to {{ta
 
 #### Themes and how they shift
 
-[TULIS: read the keyword network in {{gbr.jaringan-kata}} and the thematic map in {{gbr.peta-tematik}}. Which themes are motor, basic, niche, or emerging?]
+[TULIS: read the keyword network in {{gbr.vosviewer-kata}} and the thematic map in {{gbr.peta-tematik}}. Which themes are motor, basic, niche, or emerging?]
 
-![{{gbr.jaringan-kata}}. Keyword co-occurrence network](gambar:jaringan-kata)
+![{{gbr.vosviewer-kata}}. Keyword co-occurrence network, displayed with VOSviewer Online](gambar:vosviewer-kata)
 
 ![{{gbr.peta-tematik}}. Thematic map](gambar:peta-tematik)
 
@@ -163,6 +163,10 @@ Bibliographic coupling produced {{n_klaster}} clusters ({{tbl.klaster}}) with a 
 **{{tbl.klaster}}.** Document clusters
 
 {{tabel.klaster}}
+
+[TULIS: read {{gbr.vosviewer-dokumen}}. Which clusters lie close together or overlap, which documents bridge them, and which are isolated? Closeness means similar references, not similar quality.]
+
+![{{gbr.vosviewer-dokumen}}. Bibliographic coupling map, displayed with VOSviewer Online. Colours show the clusters in {{tbl.klaster}}, and circle size shows normalised citations](gambar:vosviewer-dokumen)
 
 <!-- klaster -->
 **Cluster #c#: {{klaster#c#.nama}}.** [TULIS: synthesis of cluster #c# ({{klaster#c#.n}} documents). What question the cluster shares, what is agreed, and where its studies differ. Compare studies rather than listing them one by one.]
