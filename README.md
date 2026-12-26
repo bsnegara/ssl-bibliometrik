@@ -1,6 +1,6 @@
 # SLR Bibliometrik
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25653033.svg)](https://doi.org/10.5281/zenodo.25653033)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25657858.svg)](https://doi.org/10.5281/zenodo.25657858)
 
 ![Sampul SLR Bibliometrik](gambar/sampul.png)
 
@@ -59,7 +59,7 @@ Data contoh diambil dari OpenAlex pada 26 Desember 2026 dan belum disaring.
 
 **Komponen lain:** [VOSviewer Online](https://github.com/neesjanvaneck/VOSviewer-Online), lisensi MIT, hak cipta CWTS, Leiden University. Pemendek tautan di dalamnya dimatikan supaya tidak menghubungi situs luar. bibliometrix tidak disertakan; skrip R memasangnya dari CRAN.
 
-**Sitasi:** Benny Sukma Negara. (2026). *SLR Bibliometrik* (Versi 1.0.0) [Perangkat lunak]. Zenodo. https://doi.org/10.5281/zenodo.25653033. DOI ini menunjuk ke versi 1.0.0; versi 1.3.0 mendapat DOI sendiri setelah dirilis.
+**Sitasi:** Benny Sukma Negara. (2026). *SLR Bibliometrik* (Versi 1.3.0) [Perangkat lunak]. Zenodo. https://doi.org/10.5281/zenodo.25657858
 
 **Lisensi:** [MIT](LICENSE), hak cipta 2026 Benny Sukma Negara. VOSviewer Online tetap memakai [lisensinya sendiri](skills/slr-bibliometrik/aset/vosviewer-online.LICENSE.txt).
 

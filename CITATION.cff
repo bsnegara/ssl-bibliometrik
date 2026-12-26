@@ -6,9 +6,6 @@ authors:
   - name: "Benny Sukma Negara"
 version: 1.3.0
 date-released: 2026-12-26
-identifiers:
-  - type: doi
-    value: 10.5281/zenodo.25653033
-    description: "Versi 1.0.0 di Zenodo"
+doi: 10.5281/zenodo.25657858
 license: MIT
 repository-code: "https://github.com/bsnegara/ssl-bibliometrik"
