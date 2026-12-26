@@ -1,0 +1,48 @@
+# SLR Bibliometrik
+
+![Sampul SLR Bibliometrik](gambar/sampul.png)
+
+Versi 0.2.1, purwarupa.
+
+Memandu tinjauan literatur sistematis yang digabung dengan analisis bibliometrik di Claude, dari pencarian sampai celah riset dan draf naskah. Alurnya mengikuti [B-SLR sepuluh langkah](https://doi.org/10.1111/ijmr.12381) dan PRISMA 2020.
+
+**Pasang di Claude:** aktifkan "Create and edit files" di Settings > Capabilities, buka Customize > Plugins > Add > Upload plugin, lalu pilih berkas ZIP plugin ini. ZIP dari tombol Code > Download ZIP di GitHub juga bisa dipakai. Setelah itu tulis salah satu:
+
+- "Kerjakan SLR dan bibliometrik tentang ... secara otomatis sampai draf." Claude berhenti di tiga titik persetujuan.
+- "Bantu saya membuat SLR dan bibliometrik tentang ..." untuk bekerja langkah demi langkah.
+
+**Data yang bisa dibaca:** ekspor Scopus (CSV), Web of Science (plain text), PubMed (.nbib), RIS, BibTeX, dan Publish or Perish (CSV), atau pencarian langsung ke OpenAlex.
+
+**Izin data:** [ketentuan Scopus](https://www.elsevier.com/legal/elsevier-website-terms-and-conditions/elsevier-scopus-terms-and-conditions) melarang unduhan otomatis dan membatasi pemakaian datanya dengan alat AI. Tanyakan ke perpustakaan kampus sebelum mengunggah ekspor Scopus ke Claude. Skrip di plugin ini juga bisa dijalankan sendiri di komputer, tanpa AI.
+
+**Yang dihasilkan** di folder `proyek-slr`:
+
+| Berkas | Isi |
+| --- | --- |
+| `korpus.csv`, `duplikat.csv`, `log.csv` | Data gabungan, duplikat, dan catatan setiap langkah |
+| `saringan.xlsx` | Lembar penyaringan untuk dua orang, dengan kappa Cohen |
+| `peta/` | Tabel, gambar SVG, dan berkas untuk VOSviewer desktop |
+| `peta/vosviewer-*.html` | Peta interaktif VOSviewer Online, tinggal dibuka di peramban |
+| `peta/analisis.R` | Analisis bibliometrix, dan `Rscript analisis.R shiny` untuk biblioshiny |
+| `ekstraksi.xlsx` | Matriks ekstraksi dengan kolom kutipan dan halaman |
+| `celah-bukti.md` | Kandidat celah riset beserta angka dan id dokumennya |
+| `prisma.svg`, `laporan.html` | Diagram alur dan laporan |
+| `naskah.docx`, `pustaka.bib` | Draf naskah dan daftar pustaka |
+
+**Internet:** hanya pencarian dan pelengkapan referensi yang memerlukan `api.openalex.org`. Tambahkan situs itu di Settings > Capabilities > Allowed websites, atau unggah ekspor basis data saja.
+
+**Mencoba di komputer** dengan Python 3.9 atau lebih baru, tanpa pustaka tambahan:
+
+    python3 skills/slr-bibliometrik/scripts/slr.py gabung skills/slr-bibliometrik/contoh/openalex-ai-generatif.csv
+    python3 skills/slr-bibliometrik/scripts/slr.py peta
+    python3 skills/slr-bibliometrik/scripts/slr.py laporan
+
+Data contoh diambil dari OpenAlex pada 26 Desember 2026 dan belum disaring.
+
+**Batas:** Dalam mode otomatis, usulan Claude dipakai sementara dan semua hasil dicap PENDAHULUAN sampai orang memeriksanya. Draf naskah harus dibaca dan diperbaiki penulis. Klaster menunjukkan kemiripan daftar pustaka, bukan mutu studi. Jumlah klaster bisa berbeda dari VOSviewer atau bibliometrix karena algoritmanya berbeda. R tidak tersedia di semua akun Claude; bila tidak ada, jalankan `analisis.R` di komputer sendiri.
+
+**Privasi:** kueri dan DOI dikirim ke OpenAlex. Skrip tidak mengirim abstrak, keputusan penyaringan, atau naskah.
+
+**Komponen lain:** [VOSviewer Online](https://github.com/neesjanvaneck/VOSviewer-Online), lisensi MIT, hak cipta CWTS, Leiden University. Pemendek tautan di dalamnya dimatikan supaya tidak menghubungi situs luar. bibliometrix tidak disertakan; skrip R memasangnya dari CRAN.
+
+Proyek mandiri, bukan produk resmi Anthropic, CWTS, atau pengembang bibliometrix.
